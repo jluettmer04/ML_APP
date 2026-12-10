@@ -96,8 +96,10 @@ def sections(f):
     if f['models']:
         name = METRICS.get(f['metric'], f['metric']); r = f['result']
         out.append(('The model', [f"{f['model']} was chosen from {len(f['models'])} candidates, each checked five times on different parts of the training data.", f'Measure: {name}.'] + ([f"Training check {number(r['cv_mean'])}, final test {number(r['score'])}."] if r.get('score') is not None else [])))
+        if f['kind'] == 'multiclass' and 'f1' in r: out[-1][1].append(f"Accuracy on the test records: {r['accuracy']:.0%}. Average F1 score: {r['f1']:.2f}.")
     if f['cutoff'] is not None and f['impact']:
-        out.append(('The decision rule', [f"Cases with a chance of {f['cutoff']:.0%} or more are flagged for review." if f['cutoff'] <= 1 else 'At your costs, flagging nobody is cheapest.', f"A missed case counts {f['impact']['miss']:g}, a false alarm {f['impact']['alarm']:g}."]))
+        c = f['result']['chosen_cutoff']
+        out.append(('The decision rule', [f"Cases with a chance of {f['cutoff']:.0%} or more are flagged for review." if f['cutoff'] <= 1 else 'At your costs, flagging nobody is cheapest.', f"A missed case counts {f['impact']['miss']:g}, a false alarm {f['impact']['alarm']:g}.", f"On the test records this rule has an accuracy of {c['accuracy']:.0%}, a precision of {c['precision']:.0%}, a recall of {c['recall']:.0%} and an F1 score of {c['f1']:.2f}."]))
     if f.get('batch'): out.append(('New cases', [f"{f['batch']['rows']:,} new cases were scored" + (f", {f['batch']['flagged']:,} of them flagged." if f['batch']['flagged'] is not None else '.')]))
     return out
 

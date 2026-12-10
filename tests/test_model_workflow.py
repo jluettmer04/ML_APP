@@ -118,3 +118,24 @@ def test_decision_tampering_blocks_test():
     wf.cutoff=.123
     with pytest.raises(ValueError,match='changed'):final_test(wf)
     assert not test_was_used(wf)
+
+
+def test_accuracy_f1_and_curves_match_the_test_rows():
+    from sklearn.metrics import accuracy_score,f1_score
+    from src.evaluation import binary_metrics,curve_points
+    y=np.array([0,0,0,1,1]);p=np.array([.1,.6,.2,.9,.4])
+    m=binary_metrics(y,p,.5)
+    assert m['confusion_matrix']==[[2,1],[1,1]] and m['accuracy']==.6 and m['f1']==.5
+    nobody=binary_metrics(y,p,1.1);assert nobody['f1']==0 and nobody['accuracy']==.6
+    c=curve_points(np.tile(y,400),np.random.default_rng(0).random(2000))
+    assert all(len(v)<=300 for s in c.values() for v in s.values())
+    assert (c['roc']['x'][0],c['roc']['y'][0],c['roc']['x'][-1],c['roc']['y'][-1])==(0,0,1,1)
+
+
+def test_final_test_reports_new_metrics_but_keeps_curves_from_the_agent():
+    wf=prepared();train_models(wf,['logistic']);choose_model(wf,'logistic');confirm_cutoff(wf,cutoff_analysis(wf));r=final_test(wf)
+    (tn,fp),(fn,tp)=r['chosen_cutoff']['confusion_matrix']
+    assert r['chosen_cutoff']['accuracy']==pytest.approx((tn+tp)/r['rows']) and 'curves' in r
+    sent=json.loads(results_json(wf))['final_test'];assert 'curves' not in sent and 'f1' in sent['chosen_cutoff']
+    wf=prepared(n=120,multi=True);train_models(wf,['logistic']);choose_model(wf,'logistic');confirm_cutoff(wf);r=final_test(wf)
+    assert 0<=r['f1']<=1 and 0<=r['accuracy']<=1

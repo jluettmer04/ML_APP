@@ -4,7 +4,7 @@ import json
 from datetime import datetime,timezone
 import numpy as np
 from sklearn.base import clone
-from sklearn.metrics import roc_auc_score,confusion_matrix,precision_score,recall_score,root_mean_squared_error,mean_absolute_error,r2_score,balanced_accuracy_score
+from sklearn.metrics import roc_auc_score,confusion_matrix,precision_score,recall_score,root_mean_squared_error,mean_absolute_error,r2_score,balanced_accuracy_score,accuracy_score,f1_score,roc_curve,precision_recall_curve,average_precision_score
 
 
 def split_key(wf):
@@ -33,7 +33,16 @@ def decision_signature(wf):
 def binary_metrics(y,p,cutoff):
     predicted=(np.asarray(p)>=cutoff).astype(int)
     matrix=confusion_matrix(y,predicted,labels=[0,1])
-    return {'cutoff':float(cutoff),'confusion_matrix':matrix.tolist(),'precision':float(precision_score(y,predicted,zero_division=0)),'recall':float(recall_score(y,predicted,zero_division=0))}
+    return {'cutoff':float(cutoff),'confusion_matrix':matrix.tolist(),'precision':float(precision_score(y,predicted,zero_division=0)),'recall':float(recall_score(y,predicted,zero_division=0)),'accuracy':float(accuracy_score(y,predicted)),'f1':float(f1_score(y,predicted,zero_division=0))}
+
+
+def curve_points(y,p,limit=300):
+    """ROC and precision-recall curves, thinned for display. Both need cases of each outcome."""
+    def thin(a,b):
+        keep=np.unique(np.linspace(0,len(a)-1,min(limit,len(a))).astype(int))
+        return {'x':np.asarray(a)[keep].tolist(),'y':np.asarray(b)[keep].tolist()}
+    fpr,tpr,_=roc_curve(y,p,drop_intermediate=False);precision,recall,_=precision_recall_curve(y,p)
+    return {'roc':thin(fpr,tpr),'pr':thin(recall,precision)}
 
 
 def held_up(cv_mean,test_value,metric):
@@ -68,6 +77,7 @@ def final_test(wf):
             prob=fitted.predict_proba(testX)[:,1]
             auc=float(roc_auc_score(testy,prob)) if len(np.unique(testy))==2 else None
             result.update(auc=auc,chosen_cutoff=binary_metrics(testy,prob,wf.cutoff),reference_cutoff=binary_metrics(testy,prob,.5),score=auc)
+            if auc is not None:result.update(curves=curve_points(testy,prob),average_precision=float(average_precision_score(testy,prob)))
             if auc is None:result['notice']='Only one outcome class is present in test; AUC is undefined.'
         elif metric=='RMSE':
             predicted=fitted.predict(testX);testy=actual.to_numpy(dtype=float)
@@ -82,7 +92,7 @@ def final_test(wf):
             else:testy=encoded.to_numpy(dtype=int)
             predicted=fitted.predict(testX)
             labels=sorted(set(testy)|set(predicted))
-            result.update(balanced_accuracy=float(balanced_accuracy_score(testy,predicted)),confusion_matrix=confusion_matrix(testy,predicted,labels=labels).tolist(),class_tokens=[f'class_{int(i)+1}' if i>=0 else 'unseen_class' for i in labels])
+            result.update(balanced_accuracy=float(balanced_accuracy_score(testy,predicted)),accuracy=float(accuracy_score(testy,predicted)),f1=float(f1_score(testy,predicted,labels=labels,average='macro',zero_division=0)),confusion_matrix=confusion_matrix(testy,predicted,labels=labels).tolist(),class_tokens=[f'class_{int(i)+1}' if i>=0 else 'unseen_class' for i in labels])
             result['score']=result['balanced_accuracy']
         result['comparison']=held_up(record['mean'],result['score'],metric)
     except Exception:
