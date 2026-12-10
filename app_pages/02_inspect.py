@@ -13,14 +13,17 @@ def change(key, widget):
 def render():
     if not wf.is_unlocked('inspect'):
         ui.placeholder('inspect'); return
-    ui.header('Can I trust this data?', 'Review actual data issues and decide what to keep before exploring.', 2)
-    st.caption('Nothing is filled in here. Missing values will be handled later inside the model pipeline, using training data only.')
+    ui.header('Can I trust this data?', 'Check what FinSight found, then confirm.', 2)
     wf.seed_inspect_defaults()
     issues = audit(wf.analysis_df, wf.column_types)
-    if not issues:
-        st.success('No issues from these checks were found. You can continue to Explore.', icon=':material/check_circle:')
+    with st.container(border=True, key='result_card'):
+        frame = wf.analysis_df
+        if issues: st.markdown(f"### :material/rule: {len(issues)} {'thing' if len(issues) == 1 else 'things'} to check")
+        else: st.markdown('### :green[:material/check_circle:] Your data looks good')
+        st.write('FinSight looked for missing values, repeated rows, reference codes and unusual columns.' + (' Please decide on the points below.' if issues else ' It found no problems.'))
+        ui.metrics([('Rows', f'{len(frame):,}'), ('Columns', f'{len(frame.columns):,}'), ('Empty cells', f'{frame.isna().mean().mean():.1%}' if frame.size else '0.0%'), ('Repeated rows', f'{int(frame.duplicated().sum()):,}')])
     for i, issue in enumerate(issues):
-        with st.container(border=True):
+        with st.container(border=True, key=f'check_card_{i}'):
             left, right = st.columns([4, 1.5])
             left.markdown(f"**{issue['kind']} · {issue['column'] or 'Whole table'}**")
             left.write(issue['found']); left.caption(issue['why'])
@@ -33,7 +36,7 @@ def render():
             st.session_state[key] = value
             right.selectbox('Your decision', choices, key=key, on_change=change, args=(issue['key'], key))
     proposed = reviewed_frame(wf.analysis_df, wf.inspect_decisions, wf.duplicate_decision)
-    st.caption(f'After your choices: {len(proposed):,} rows and {len(proposed.columns):,} columns. The uploaded table is preserved.')
+    if issues: st.caption(f'After your choices: {len(proposed):,} rows and {len(proposed.columns):,} columns. Your original file stays unchanged.')
     if st.button('Confirm review and explore', type='primary', icon=':material/arrow_forward:', disabled=proposed.empty):
         wf.complete('inspect'); st.switch_page(st.session_state.pages['explore'])
 render()

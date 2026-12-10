@@ -251,24 +251,31 @@ def conversation(wf, step):
     return bool(here)
 
 
-def panel(step):
-    """Chat and proposal in one place."""
+def agent_open(step):
     wf = st.session_state.wf
-    if step in SILENT_STEPS or wf.typed_df is None or not wf.is_unlocked(step): return
-    has_card = proposal(wf, step) if step != 'define' else True
+    return bool(step) and step not in SILENT_STEPS and wf.typed_df is not None and wf.is_unlocked(step)
+
+
+def panel(step):
+    """The chat beside every page. Proposals appear on the page itself, next to what they change."""
+    wf = st.session_state.wf
+    if not agent_open(step): return
+    answer = current(wf, step)
+    has_card = step == 'define' or bool(answer and answer.get('plan') and answer['plan']['action'] != 'guide')
     with st.container(border=True, key='agent_panel'):
-        st.markdown(':material/auto_awesome: **Ask FinSight**')
+        st.markdown(':material/auto_awesome: **Your AI analyst**')
+        if not any(e.get('data') == data_key(wf) for e in wf.chat_history): st.caption('I know your data. Ask me anything, or pick a question.')
         conversation(wf, step)
         question = st.chat_input('Ask anything about your data', key='agent_question_' + step, max_chars=1000)
-        with st.container(horizontal=True, key='agent_ideas'):
-            if step in PLAN_LABEL and not has_card and st.button(PLAN_LABEL[step], key='agent_plan_' + step, icon=':material/auto_awesome:'):
+        with st.container(key='agent_ideas'):
+            if step in PLAN_LABEL and not has_card and st.button(PLAN_LABEL[step], key='agent_plan_' + step, icon=':material/auto_awesome:', width='stretch'):
                 request(wf, step, PLAN_REQUEST[step], shown=PLAN_LABEL[step].replace('Ask the agent', 'Please tell me').replace('Please tell me to', 'Please')); st.rerun()
             for i, idea in enumerate(suggestions(wf, step)):
-                if st.button(idea, key=f'agent_idea_{step}_{i}', type='tertiary'): question = idea
+                if st.button(idea, key=f'agent_idea_{step}_{i}', type='tertiary', width='stretch'): question = idea
         if question and question.strip():
             request(wf, step, question); st.rerun()
 
 
 def proposal_card(step):
-    """Called by the shared page header. Define problem places the panel itself, after the goal."""
-    if step != 'define': panel(step)
+    """Called by the shared page header. Define problem places its proposal itself, after the goal."""
+    if step != 'define' and agent_open(step): proposal(st.session_state.wf, step)

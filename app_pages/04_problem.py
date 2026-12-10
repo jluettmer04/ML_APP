@@ -1,6 +1,6 @@
 import streamlit as st
 from src import ui
-from src.agent_ui import request, current, proposal, panel, text, PLAN_REQUEST, TASK_WORDS
+from src.agent_ui import request, current, proposal, text, PLAN_REQUEST, TASK_WORDS
 from src.problem import TASKS, validate_problem
 from src.tools import levels, roles, label_text
 
@@ -62,7 +62,7 @@ def confirm(proposed):
 def render():
     if not wf.is_unlocked('define'):
         ui.placeholder('define'); return
-    ui.header('What decision should this analysis support?', 'Say what you want to find out. FinSight suggests a plan, and you decide.', 4)
+    ui.header('What do you want to find out?', 'Write your goal. FinSight suggests a plan, and you confirm it.', 4)
     if 'problem_goal_widget' not in st.session_state: st.session_state.problem_goal_widget = wf.problem_goal
     st.text_area('Your goal', key='problem_goal_widget', on_change=goal_change, placeholder='For example: Which customers are likely to miss a payment?', height=80, max_chars=1000)
     answer = current(wf, 'define')
@@ -75,7 +75,6 @@ def render():
     with st.expander('Change the plan yourself', expanded=bool(st.session_state.get('agent_manual_define') or failed)):
         proposed = fields()
     confirm(proposed)
-    panel('define')
 
 
 render()

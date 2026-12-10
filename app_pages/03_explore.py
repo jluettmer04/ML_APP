@@ -23,7 +23,7 @@ def render():
         ui.placeholder('explore'); return
     frame = wf.analysis_df
     frame = frame[chart_columns(frame,wf.column_types)]
-    ui.header('What is in this data?', 'Explore distributions and associations in the data you chose to keep.', 3)
+    ui.header('What is in this data?', 'Get to know your data, then continue.', 3)
     st.caption('A first look at your data. It does not say yet how well a model will predict.')
     if frame.empty or not len(frame.columns):
         st.info('No descriptive columns remain. Review the types in Upload.')
@@ -34,7 +34,7 @@ def render():
     years=[c for c in frame if is_year(frame,c)]
     useful=[c for c in numeric_columns(frame) if c not in years and frame[c].nunique()>10] or list(frame.columns)
     for name,value in (('one',useful[0]),('x',years[0] if years else useful[0]),('y',useful[0] if years else useful[min(1,len(useful)-1)])):wf.explore_settings.setdefault(name,value)
-    with st.container(border=True):
+    with st.container(border=True, key='findings_card'):
         st.markdown('**Key findings**')
         st.markdown('\n'.join('- ' + finding for finding in findings(frame,wf.column_types)))
     a,b,c,d = st.tabs(['One variable', 'Two variables', 'Compare by outcome', 'Correlations'])

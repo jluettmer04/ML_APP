@@ -6,7 +6,6 @@ from src import ui
 from src.dataio import (ReadOptions, UploadError, read_table, sheet_names, fingerprint,
                         schema_for, role_errors, build_typed_frame, quality_notes,
                         date_order, decimal_ambiguous, category_question, ENCODINGS, SEPARATORS)
-from src.sample import sample_bytes
 
 wf = st.session_state.wf
 
@@ -116,19 +115,13 @@ def file_bar(slot, disabled=False):
 
 def render():
     loaded = wf.source is not None
-    ui.header("Upload your data", "Choose a spreadsheet to begin your analysis." if not loaded else "", 1)
+    ui.header("Upload your data", "Choose a spreadsheet from your computer." if not loaded else "Check the preview, then click Use this dataset.", 1)
     if not loaded:
         key = f"upload_file_{wf.source_revision}"
         st.file_uploader("Choose a dataset", type=["csv", "tsv", "xlsx", "xls"], key=key,
                          on_change=load_file, args=(key,), help="CSV, TSV or Excel. Up to 200 MB, 100,000 rows and 500 columns.")
-        st.caption(":material/privacy_tip: Use public or anonymized data only. The agent receives schema and summary statistics only, after you ask.")
-        with st.container(border=True, key="state_card"):
-            st.markdown("**Start with one table**")
-            st.write("Choose your file above, or try 48 generated financial records with no real customer data.")
-            if st.button("Load sample dataset", icon=":material/science:"):
-                wf.set_source("synthetic_finance.csv", sample_bytes())
-                ui.reset_upload_widgets()
-                st.rerun()
+        st.caption("CSV or Excel. One row per record, with column names in the first row.")
+        st.caption(":material/privacy_tip: Please use public or anonymized data. The AI sees column summaries only, never single records.")
         return
 
     if wf.split_indices is not None:
