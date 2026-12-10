@@ -61,7 +61,6 @@ def tuning_view(wf,key):
         curve=elbow_chart(record)
         if curve is not None:st.caption('How the score changes with the setting. Look for the elbow, the point after which the curve is almost flat. A flat curve means that the exact value hardly matters.')
         st.plotly_chart(fig if curve is None else curve,width='stretch',key='tuning_chart',config={'displayModeBar':False})
-    st.markdown('**Best settings of all models**');st.dataframe(tuning_table(wf),hide_index=True,width='stretch',column_config={'Model':st.column_config.TextColumn(width=140),'Settings tried':st.column_config.NumberColumn(width=90),'Best setting':st.column_config.TextColumn(width='large')})
 
 
 def decision_view(wf,key):
@@ -133,7 +132,7 @@ def run_with_progress(wf,keys):
 def render_train():
     wf=st.session_state.wf
     if not wf.is_unlocked('train'):ui.placeholder('train');return
-    ui.header('Which models learn useful patterns?','Start the training. FinSight tests several models for you.' if not wf.is_complete('train') else 'Look at the scores, then continue.',6)
+    ui.header('Which models learn useful patterns?','Start the training. FinSight tests several models for you.' if not wf.is_complete('train') else 'Training is done. Continue to compare the results.',6)
     cluster=wf.problem['task']=='Clustering';frozen=test_was_used(wf)
     if frozen:st.info('Final test has been revealed. Training and model selection are now locked for this held-out sample.')
     if cluster:
@@ -166,8 +165,12 @@ def render_train():
         except ValueError as exc:slot.error(str(exc))
     if wf.trained_results:
         with body:
-            if cluster:cluster_charts(wf)
-            else:score_table(wf)
+            trained=sum(r['status']=='ok' for r in wf.trained_results.values())
+            if cluster:st.success(f'Done. FinSight tried {trained} different numbers of groups. You see and compare them in the next step.',icon=':material/check_circle:')
+            elif trained:
+                st.success(f"Done. {trained} models are trained and tuned, including the simple baseline. You see and compare the scores in the next step.",icon=':material/check_circle:')
+                st.markdown('**Best setting of each model**')
+                st.dataframe(tuning_table(wf),hide_index=True,width='stretch',column_config={'Model':st.column_config.TextColumn(width=140),'Settings tried':st.column_config.NumberColumn(width=90),'Best setting':st.column_config.TextColumn(width='large')})
             for record in wf.trained_results.values():
                 if record['status']=='failed':st.warning(record['label']+': '+record['reason'])
 
@@ -207,7 +210,7 @@ def render_compare():
         score_table(wf,suggested,measure)
         if 'Precision' in options:st.caption('Accuracy, precision, recall and F1 use a cutoff of 0.5 here. You set the real cutoff in the next step.')
         with st.expander('How FinSight compares models'):
-            st.write(f"Each score is the average of {wf.trained_results[suggested].get('folds',5)} checks on parts" ' of the training data that the model had not learned from. The line on each bar shows the uncertainty (one standard error). FinSight picks the simplest model within one standard error of the best. RMSE is better when lower; the other scores are better when higher. The final test comes later.')
+            st.write(f"Each score is the average of {wf.trained_results[suggested].get('folds',5)} checks on parts" ' of the training data that the model had not learned from. The line on each bar shows the uncertainty (one standard error). FinSight picks the simplest model within one standard error of the best. '+('For '+', '.join(low[:-1])+(' and ' if low[:-1] else '')+low[-1]+', lower is better. For all other scores, higher is better. ' if (low:=[m for m in options if m in LOWER]) else 'For every score, higher is better. ')+'The final test comes later.')
     value=wf.chosen_model if frozen and wf.chosen_model in good else wf.compare_draft if wf.compare_draft in good else wf.chosen_model if wf.chosen_model in good else suggested
     st.session_state.compare_model_key=value
     def changed():wf.compare_draft=st.session_state.compare_model_key
