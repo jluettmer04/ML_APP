@@ -86,12 +86,66 @@ def select_header(rows, options):
     suggested=next((i+1 for i,w in enumerate(widths) if w==width),1) if width>1 else 1
     # Only suggest skipping a short title/blank preamble; never skip a full-width first row.
     if widths[0]>1 or widths[0]>=width: suggested=1
+    if options.header_row is None:
+        extra=_extra_header_rows(rows,suggested-1,options.missing)
+        if extra:
+            # Keep the row with the more telling names: LIMIT_BAL says more than X1.
+            first,last=suggested,suggested+extra
+            named=last if _placeholder_names(rows[first-1]) else first
+            examples=', '.join(str(v).strip() for v in rows[named-1][:4] if not _blank(v))
+            notes=[f'Header row: {named}.',f'Suggested header row {named}: this file has {extra+1} rows of column names. FinSight uses row {named} ({examples}, ...) and skips the other. You can change this under File settings.']
+            return rows[named-1],[row for row in rows[last:] if len(row)],notes
     chosen=options.header_row or suggested
     if not 1<=chosen<=min(100,len(rows)): raise UploadError('Choose a header row present in the first 100 rows.')
     notes=[f'Header row: {chosen}.']
     if options.header_row is None and suggested>1:
         notes.append(f'Suggested header row {suggested}: earlier rows look like a title. Confirm or change Header row in File settings.')
     return rows[chosen-1], [row for row in rows[chosen:] if len(row)], notes
+
+
+def _is_number(value):
+    if isinstance(value,(int,float)) and not isinstance(value,bool): return True
+    return isinstance(value,str) and bool(re.fullmatch(r'[+-]?[\d.,]*\d[\d.,]*',_number_text(value)[0]))
+
+
+def _extra_header_rows(rows,start,missing):
+    """Count rows below the header that still hold names: words sitting on top of number columns."""
+    extra=0
+    while extra<3 and start+extra+3<len(rows):
+        below=rows[start+extra+2:start+extra+42]
+        numeric=[]
+        for c in range(len(rows[start])):
+            values=[row[c] for row in below if c<len(row) and not _blank(row[c]) and str(row[c]).strip() not in missing]
+            if values and all(_is_number(v) for v in values): numeric.append(c)
+        row=rows[start+extra+1]
+        cells=[row[c] if c<len(row) else None for c in numeric]
+        words=[v for v in cells if isinstance(v,str) and not _blank(v) and v.strip() not in missing and not _is_number(v)]
+        if len(numeric)<2 or len(words)<.8*len(numeric): break
+        extra+=1
+    return extra
+
+
+def _placeholder_names(row):
+    """X1, X2, V3, Column 4, Unnamed: 5 and blanks carry no meaning."""
+    generic=sum(_blank(v) or bool(re.fullmatch(r'(?:[A-Za-z]{1,2}|var|col|column|field|feature|unnamed:?)?[ _]?\d*',str(v).strip(),re.I)) for v in row)
+    return generic>=.8*len(row)
+
+
+def _one_kind(values):
+    """A column holding both words and numbers becomes text, so it can be shown and grouped."""
+    if values.dtype!=object: return values
+    kinds={isinstance(v,str) for v in values if not pd.isna(v)}
+    if len(kinds)<2: return values
+    return values.map(lambda v: v if isinstance(v,str) or pd.isna(v) else str(int(v)) if isinstance(v,float) and v.is_integer() else str(v))
+
+
+def stray_text(values):
+    """The few words that keep an otherwise numeric column from being read as numbers."""
+    filled=values.dropna()
+    if pd.api.types.is_numeric_dtype(values) or len(filled)<20: return []
+    bad=filled[_numeric(filled).isna().to_numpy()].astype(str).str.strip()
+    if bad.empty or len(bad)>.1*len(filled) or bad.nunique()>5: return []
+    return sorted(bad.unique())
 
 
 def _blank(value):
@@ -206,6 +260,7 @@ def read_table(name, data, options=ReadOptions()):
                     value=cell.value
                     if cell.ctype in (xlrd.XL_CELL_EMPTY,xlrd.XL_CELL_BLANK): value=None
                     elif cell.ctype==xlrd.XL_CELL_DATE: value=xlrd.xldate_as_datetime(value,book.datemode)
+                    elif cell.ctype==xlrd.XL_CELL_NUMBER and float(value).is_integer(): value=int(value)
                     elif cell.ctype==xlrd.XL_CELL_ERROR: value="#N/A"
                     row.append(value)
                 rows.append(row)
@@ -246,6 +301,7 @@ def read_table(name, data, options=ReadOptions()):
         raise UploadError("Only the header was found. Add at least one data row and upload again.")
     tokens = set(options.missing)
     frame = frame.map(lambda v: pd.NA if isinstance(v, str) and v.strip() in tokens else v)
+    frame = frame.apply(_one_kind)
     if frame.isna().all().all():
         raise UploadError("Every cell is empty under the current missing-value rules. Check File settings or upload a populated table.")
     if len(frame.columns) == 1:

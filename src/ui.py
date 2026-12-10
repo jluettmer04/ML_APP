@@ -1,4 +1,5 @@
 """Shared native Streamlit layout and a small, central CSS layer."""
+from contextlib import contextmanager
 import streamlit as st
 from src.workflow import STEPS, BY_KEY
 
@@ -53,6 +54,11 @@ def theme():
     [class*="st-key-nav_group_"] [data-testid="stCaptionContainer"] {margin: 0 0 .3rem .6rem;}
     [class*="st-key-nav_group_"] [data-testid="stCaptionContainer"] p {font-size: .72rem !important; font-weight: 600; letter-spacing: .1em;}
     .st-key-nav_dataset {margin-top: 1.4rem; padding: 1rem .6rem 0; border-top: 1px solid #28425C; gap: .35rem !important;}
+    /* The way forward is always at the bottom of the screen. */
+    [data-testid="stLayoutWrapper"]:has(> .st-key-page_nav) {position: sticky; bottom: 0; z-index: 20; margin-top: .75rem;}
+    .st-key-page_nav {background: #EEF2F7; border-top: 1px solid BORDER; padding: .8rem 0;}
+    .st-key-page_nav_row [data-testid="stCaptionContainer"] {text-align: right; flex: 1;}
+    @media (max-width: 1100px) {[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > .st-key-agent_panel) {flex-wrap: wrap;} [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > .st-key-agent_panel) > [data-testid="stColumn"] {min-width: 100%;}}
     /* The assistant has its own color, so it never competes with the task. */
     .st-key-agent_panel {background: #DFEDEB; border: 1px solid #C2DCD8; border-radius: 12px; max-height: calc(100vh - 5.5rem); overflow-y: auto; gap: .75rem;}
     @media (min-width: 641px) {[data-testid="stLayoutWrapper"]:has(> .st-key-agent_panel) {position: sticky; top: 4.2rem;}}
@@ -135,6 +141,25 @@ def sidebar(pages, active):
             st.caption("For learning only. Not for real credit decisions.")
 
 
+@contextmanager
+def nav_bar(step):
+    """One bar at the bottom of every page: back on the left, the next action on the right."""
+    keys = [s.key for s in STEPS]; position = keys.index(step)
+    with st.container(key="page_nav"):
+        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", key="page_nav_row"):
+            back = st.button("Back", icon=":material/arrow_back:", key="page_back")
+            yield
+    if back: st.switch_page(st.session_state.pages[keys[position - 1] if position else "home"])
+
+
+def next_button(step, label="Continue", disabled=False, hint="", icon=":material/arrow_forward:", kind="primary"):
+    """The only way forward, always in the same place. A disabled button says what is missing."""
+    with nav_bar(step):
+        if disabled and hint: st.caption(hint)
+        clicked = st.button(label, type=kind, icon=icon, disabled=disabled, key=f"page_next_{step}")
+    return clicked
+
+
 def placeholder(key):
     wf = st.session_state.wf
     step = BY_KEY[key]
@@ -147,7 +172,7 @@ def placeholder(key):
             st.subheader(":material/lock: Complete the previous steps first")
             st.write(f"Your next step is **{BY_KEY[previous].title}**. Complete it to move forward in the workflow.")
             st.caption("Your analysis follows one sequence so every decision has the evidence it needs.")
-        if st.button(f"Go to {BY_KEY[previous].title}", type="primary", icon=":material/arrow_back:"):
+        if next_button(key, f"Go to {BY_KEY[previous].title}"):
             st.switch_page(st.session_state.pages[previous])
         return
     explain(f"This step will produce: {step.outcome.lower()}. It follows the earlier confirmed steps. It is part of the planned workflow and is not implemented in this release.")

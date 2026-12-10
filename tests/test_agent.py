@@ -186,10 +186,10 @@ def test_manual_define_flow_and_navigation(monkeypatch):
     monkeypatch.setattr('src.agent.configured_client', lambda: (None, 'offline'))
     wf = state(); wf.complete('inspect'); wf.complete('explore'); at = app(wf)
     at.switch_page('app_pages/04_problem.py').run(); assert not at.exception
-    at.text_area(key='problem_goal_widget').set_value('Predict the outcome').run(); at.button(key='agent_plan_define').click().run()
+    at.text_input(key='problem_goal_widget').set_value('Predict the outcome'); at.button(key='agent_plan_define').click().run()
     assert any('manual' in info.value.lower() for info in at.info)
     at.selectbox(key='problem_manual_target').select('finish?').run(); at.selectbox(key='problem_manual_event').select('class_2').run()
-    next(b for b in at.button if b.label == 'Confirm problem and continue').click().run()
+    next(b for b in at.button if b.label == 'Confirm and continue').click().run()
     assert not at.exception and at.session_state.wf.is_complete('define') and at.session_state.wf.problem['event_value'] == 'yes'
     at.switch_page('app_pages/00_home.py').run(); at.switch_page('app_pages/04_problem.py').run(); assert at.session_state.wf.is_complete('define')
 
@@ -197,9 +197,22 @@ def test_manual_define_flow_and_navigation(monkeypatch):
 def test_proposal_flow_with_agent(monkeypatch):
     client = Mock(); monkeypatch.setattr('src.agent.configured_client', lambda: (client, 'm'))
     wf = state(); wf.complete('inspect'); wf.complete('explore'); at = app(wf); at.switch_page('app_pages/04_problem.py').run()
-    at.text_area(key='problem_goal_widget').set_value('Predict who finishes within 90 days').run(); at.button(key='agent_plan_define').click().run(); assert not at.exception
-    at.button(key='agent_accept_define').click().run(); assert at.session_state.wf.problem_draft['event'] == 'class_2'
-    next(b for b in at.button if b.label == 'Confirm problem and continue').click().run(); assert at.session_state.wf.is_complete('define')
+    at.text_input(key='problem_goal_widget').set_value('Predict who finishes within 90 days'); at.button(key='agent_plan_define').click().run(); assert not at.exception
+    assert at.session_state.wf.problem_draft['event'] == 'class_2' and not at.session_state.wf.is_complete('define')  # filled in, never confirmed for the user
+    next(b for b in at.button if b.label == 'Confirm and continue').click().run(); assert at.session_state.wf.is_complete('define')
+
+
+def test_accepting_a_plan_from_the_chat_fills_in_the_goal(monkeypatch):
+    client = Mock(); monkeypatch.setattr('src.agent.configured_client', lambda: (client, 'm'))
+    wf = state(); wf.complete('inspect'); wf.complete('explore'); at = app(wf); at.switch_page('app_pages/04_problem.py').run()
+    at.chat_input(key='agent_question_define').set_value('What could I predict?').run(); assert not at.exception
+    assert not at.session_state.wf.problem_goal
+    at.button(key='agent_accept_define').click().run(); assert not at.exception
+    goal = at.session_state.wf.problem_goal
+    assert goal and at.text_input(key='problem_goal_widget').value == goal
+    assert not any(b.key == 'agent_accept_define' for b in at.button) and any('FINSIGHT SUGGESTS' in c.value for c in at.caption)
+    confirm = next(b for b in at.button if b.label == 'Confirm and continue'); assert not confirm.disabled
+    confirm.click().run(); assert at.session_state.wf.is_complete('define')
 
 
 def test_chat_on_the_page(monkeypatch):

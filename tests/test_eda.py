@@ -43,7 +43,7 @@ def test_decisions_and_pages_persist_and_gate():
     wf.complete('explore');wf.decide_inspect('b','Keep');assert not wf.is_complete('explore')
     at=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py'),default_timeout=30).run()
     at.session_state.wf=wf;at.switch_page('app_pages/02_inspect.py').run();assert not at.exception
-    next(b for b in at.button if b.label=='Confirm review and explore').click().run();assert not at.exception
+    next(b for b in at.button if b.label=='Confirm and continue').click().run();assert not at.exception
     assert at.title[0].value=='What is in this data?'
     assert at.selectbox(key='explore_outcome').value is None
     at.switch_page('app_pages/00_home.py').run();at.switch_page('app_pages/03_explore.py').run();assert not at.exception
@@ -57,7 +57,7 @@ def test_pages_with_supported_shapes(kind):
     wf=WorkflowState();wf.set_source('generated.csv',b'fixture');wf.confirm_upload(f,schema_for(f),'fixture','Auto')
     at=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py'),default_timeout=60).run();at.session_state.wf=wf
     at.switch_page('app_pages/02_inspect.py').run();assert not at.exception
-    next(b for b in at.button if b.label=='Confirm review and explore').click().run();assert not at.exception
+    next(b for b in at.button if b.label=='Confirm and continue').click().run();assert not at.exception
     assert 3 <= len(findings(at.session_state.wf.analysis_df)) <= 5
 
 def test_date_number_relationship_is_a_scatter():

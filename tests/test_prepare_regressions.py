@@ -31,7 +31,7 @@ def test_a2_recommendations_preselected_but_wait_for_confirmation():
     decisions=[s for s in at.selectbox if s.label=='Your decision']
     assert decisions and all(s.value=='Exclude' for s in decisions)
     assert 'flat' in at.session_state.wf.analysis_df
-    next(b for b in at.button if b.label=='Confirm review and explore').click().run()
+    next(b for b in at.button if b.label=='Confirm and continue').click().run()
     assert list(at.session_state.wf.analysis_df)==['varied']
 
 

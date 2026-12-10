@@ -37,6 +37,6 @@ def render():
             right.selectbox('Your decision', choices, key=key, on_change=change, args=(issue['key'], key))
     proposed = reviewed_frame(wf.analysis_df, wf.inspect_decisions, wf.duplicate_decision)
     if issues: st.caption(f'After your choices: {len(proposed):,} rows and {len(proposed.columns):,} columns. Your original file stays unchanged.')
-    if st.button('Confirm review and explore', type='primary', icon=':material/arrow_forward:', disabled=proposed.empty):
+    if ui.next_button('inspect', 'Confirm and continue', disabled=proposed.empty, hint='Keep at least one row.'):
         wf.complete('inspect'); st.switch_page(st.session_state.pages['explore'])
 render()

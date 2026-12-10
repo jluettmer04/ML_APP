@@ -24,11 +24,9 @@ def render():
     if f['impact']:
         c = f['impact']['chosen']; s = f['impact']['standard']
         ui.metrics([('Cases found', f"{c['caught']:,} of {f['impact']['events']:,}"), ('False alarms', f"{c['alarms']:,}"), ('Test score (AUC)', number(f['result'].get('auc'))), ('Cost vs. cutoff 0.5', 'same' if not f['impact']['saving'] else f"{-f['impact']['saving']:+.0%}")])
-    elif f['kind'] == 'regression': ui.metrics([('Average error', number(f['result']['mae'])), ('Differences explained', f"{f['result']['r2']:.0%}" if f['result'].get('r2') is not None else 'not available')])
+    elif f['kind'] == 'regression': ui.metrics([('Average error', number(f['result']['mae'])), ('Differences explained', 'not available' if f['result'].get('r2') is None else 'none' if f['result']['r2'] < 0 else f"{f['result']['r2']:.0%}")])
     elif f['kind'] == 'multiclass': ui.metrics([('Balanced accuracy', f"{f['result']['balanced_accuracy']:.0%}")])
     with st.container(horizontal=True):
-        safe = '_'.join(wf.file_meta['name'].rsplit('.', 1)[0].split())[:40]
-        st.download_button('Download report', to_html(f).encode(), f'finsight_report_{safe}.html', 'text/html', type='primary', icon=':material/download:', on_click=finish, help='Opens in any browser. Use Print to save it as a PDF.')
         batch = (wf.predictions or {}).get('batch') if isinstance(wf.predictions, dict) else None
         if batch: st.download_button('Download predictions', batch['table'].to_csv(index=False).encode('utf-8-sig'), 'finsight_predictions.csv', 'text/csv', icon=':material/table_view:')
         if wf.final_pipeline is not None: st.download_button('Download model', model_bytes(wf), 'finsight_model.joblib', 'application/octet-stream', icon=':material/model_training:', help='For data teams: the trained scikit-learn pipeline.')
@@ -57,6 +55,9 @@ def render():
     with b:
         st.subheader('Next steps')
         for line in next_steps(f): st.markdown('- ' + text(line))
+    safe = '_'.join(wf.file_meta['name'].rsplit('.', 1)[0].split())[:40]
+    with ui.nav_bar('report'):
+        st.download_button('Download report', to_html(f).encode(), f'finsight_report_{safe}.html', 'text/html', type='primary', icon=':material/download:', on_click=finish, help='Opens in any browser. Use Print to save it as a PDF.')
 
 
 render()

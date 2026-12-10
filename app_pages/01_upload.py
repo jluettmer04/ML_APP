@@ -5,7 +5,7 @@ from pandas.api.types import is_numeric_dtype, is_datetime64_any_dtype
 from src import ui
 from src.dataio import (ReadOptions, UploadError, read_table, sheet_names, fingerprint,
                         schema_for, role_errors, build_typed_frame, quality_notes,
-                        date_order, decimal_ambiguous, category_question, ENCODINGS, SEPARATORS)
+                        date_order, decimal_ambiguous, category_question, stray_text, ENCODINGS, SEPARATORS)
 
 wf = st.session_state.wf
 
@@ -102,15 +102,13 @@ def render_settings(slot):
         st.caption("Limits: 200 MB upload and expanded workbook, 100,000 rows, 500 columns. Files are processed on this app server; the temporary parsing cache expires after 30 minutes.")
 
 
-def file_bar(slot, disabled=False):
+def file_bar(slot):
     with slot.container(border=True, key="file_bar"):
-        name, replace, use = st.columns([4, 1.3, 1.8], vertical_alignment="center")
+        name, replace = st.columns([4, 1.3], vertical_alignment="center")
         name.text(wf.source["name"])
-        name.caption("Confirmed dataset" if wf.is_complete("upload") else "Review the preview, then confirm")
+        name.caption("Confirmed dataset" if wf.is_complete("upload") else "Not confirmed yet")
         if replace.button("Replace file", icon=":material/swap_horiz:", width="stretch"):
             replace_file()
-        return use.button("Use this dataset", type="primary", icon=":material/arrow_forward:",
-                          key="confirm_upload", disabled=disabled, width="stretch")
 
 
 def render():
@@ -122,6 +120,7 @@ def render():
                          on_change=load_file, args=(key,), help="CSV, TSV or Excel. Up to 200 MB, 100,000 rows and 500 columns.")
         st.caption("CSV or Excel. One row per record, with column names in the first row.")
         st.caption(":material/privacy_tip: Please use public or anonymized data. The AI sees column summaries only, never single records.")
+        ui.next_button("upload", disabled=True, hint="Choose a file first.")
         return
 
     if wf.split_indices is not None:
@@ -133,7 +132,7 @@ def render():
         frame=wf.analysis_df
         ui.metrics([('Training rows',f'{len(frame):,}'),('Columns',f'{len(frame.columns):,}')])
         st.dataframe(frame.head(20),hide_index=True,width='stretch')
-        if st.button('Continue to Inspect',type='primary'):st.switch_page(st.session_state.pages['inspect'])
+        if ui.next_button('upload','Continue to Inspect'):st.switch_page(st.session_state.pages['inspect'])
         return
 
     bar, kpis, preview, settings, types, notes_slot = [st.container() for _ in range(6)]
@@ -147,19 +146,18 @@ def render():
             schema = wf.upload_schema
             errors,typed = wf.upload_preview(frame)
     except UploadError as exc:
-        file_bar(bar, disabled=True)
+        file_bar(bar)
         preview.error(str(exc), icon=":material/error_outline:")
         preview.caption("Choose Replace file to try a repaired file, or adjust File settings below.")
+        ui.next_button("upload", "Use this dataset", disabled=True, hint="This file cannot be read yet.")
         return
     except Exception:
-        file_bar(bar, disabled=True)
+        file_bar(bar)
         preview.error("This file could not be read. Choose Replace file and try a fresh CSV or Excel export.", icon=":material/error_outline:")
+        ui.next_button("upload", "Use this dataset", disabled=True, hint="This file cannot be read yet.")
         return
 
-    if file_bar(bar, disabled=bool(errors)):
-        if not wf.is_complete("upload"):
-            wf.confirm_upload(frame, schema, signature, wf.upload_options.decimal)
-        st.switch_page(st.session_state.pages["inspect"])
+    file_bar(bar)
     with kpis:
         ui.metrics([("Rows", f"{len(frame):,}"), ("Columns", f"{len(frame.columns):,}"),
                     ("Empty cells", f"{wf._upload_cache['summary']['empty']:.1%}"),
@@ -182,6 +180,13 @@ def render():
         st.dataframe(typed.head(20), hide_index=True, height=315, width="stretch", column_config=config)
         for error in errors:
             st.error(error, icon=":material/error_outline:")
+        strays = {col: words for col in frame if schema.loc[schema.Column == col, "Use as"].iloc[0] in ("Text", "Category", "Identifier") and (words := stray_text(frame[col]))}
+        if strays:
+            words = sorted({w for group in strays.values() for w in group})
+            st.warning(f"These columns look like numbers but also contain words ({', '.join(words[:8])}): {', '.join(list(strays)[:8])}.".replace("$", "\\$"), icon=":material/rule:")
+            if st.button("Treat these words as empty", icon=":material/backspace:"):
+                ui.apply_change("upload", lambda: (wf.update_upload_options(missing=tuple(dict.fromkeys([*wf.upload_options.missing, *words]))), ui.reset_upload_widgets()))
+                st.rerun()
     editor_signature = f"{wf.source_revision}:{signature}"
     if st.session_state.get("editor_signature") != editor_signature:
         st.session_state.pop("column_editor", None)
@@ -216,6 +221,10 @@ def render():
         for note in notes + wf._upload_cache['summary']['notes']:
             st.write(note)
         st.caption("Use public or anonymized data only. The optional agent receives only schema and summary statistics when requested. The source values are retained separately from the typed dataset.")
+    if ui.next_button("upload", "Use this dataset", disabled=bool(errors), hint="Fix the message above first."):
+        if not wf.is_complete("upload"):
+            wf.confirm_upload(frame, schema, signature, wf.upload_options.decimal)
+        st.switch_page(st.session_state.pages["inspect"])
 
 
 render()

@@ -113,7 +113,7 @@ def test_prepare_page_manual_flow_no_key_and_navigation(monkeypatch):
     at.switch_page('app_pages/05_prepare.py').run();assert not at.exception
     next(b for b in at.button if b.label=='Create training split').click().run();assert not at.exception
     split=at.session_state.wf.split_indices.copy()
-    next(b for b in at.button if b.label=='Confirm preparation and continue').click().run()
+    next(b for b in at.button if b.label=='Confirm and continue').click().run()
     assert not at.exception and at.session_state.wf.is_complete('prepare')
     at.switch_page('app_pages/00_home.py').run();at.switch_page('app_pages/05_prepare.py').run()
     assert at.session_state.wf.split_indices==split and at.session_state.wf.is_complete('prepare')
@@ -125,11 +125,11 @@ def test_upstream_warning_defers_mutation_and_cancel_preserves_split():
     wf=workflow();wf.set_goal('Predict an outcome');wf.confirm_problem({'task':'Classification','target':'result !','event':'class_1','leakage':[]});wf.create_split()
     at=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py'),default_timeout=30).run();at.session_state.wf=wf
     at.switch_page('app_pages/04_problem.py').run()
-    at.text_area(key='problem_goal_widget').set_value('A changed goal').run()
+    at.text_input(key='problem_goal_widget').set_value('A changed goal'); at.button(key='agent_plan_define').click().run()
     assert at.session_state.wf.problem_goal=='Predict an outcome' and at.session_state.wf.split_indices is not None
     next(b for b in at.button if b.label=='Keep current analysis').click().run()
     assert at.session_state.wf.problem_goal=='Predict an outcome' and at.session_state.wf.split_indices is not None
-    at.text_area(key='problem_goal_widget').set_value('A changed goal').run()
+    at.text_input(key='problem_goal_widget').set_value('A changed goal'); at.button(key='agent_plan_define').click().run()
     next(b for b in at.button if b.label=='Apply change and reset later work').click().run()
     assert at.session_state.wf.problem_goal=='A changed goal' and at.session_state.wf.split_indices is None
 
