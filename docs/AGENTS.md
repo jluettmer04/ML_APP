@@ -1,3 +1,5 @@
+Before coding, update docs/SPEC.md: replace section 9 with the agent rules below, adjust every other place that describes the assistant, and include the changes from my earlier prompts. Add to AGENTS.md: "The user's latest prompt wins over docs/SPEC.md. Update the spec whenever a prompt changes it." Commit this separately, then start the task.
+
 ## 13. Working rules for you
 - Work on my current branch. Small commits per phase with clear messages. Never commit to `main`, never commit secrets or private data.
 - Before you say something works: run `pytest`, start the app, walk through the affected pages with the demo dataset, and show screenshots or describe exactly what you saw.
