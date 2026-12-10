@@ -1,4 +1,4 @@
-"""Five-fold model search and interpretation. No held-out test access."""
+"""Cross-validated model search and interpretation. No held-out test access."""
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
@@ -10,6 +10,7 @@ from src.models import registry,model_pipeline
 from src.state import RANDOM_STATE
 
 TUNING_LIMIT=10000
+FOLDS=(3,5,10)
 
 
 def training_data(wf):
@@ -28,21 +29,26 @@ def training_data(wf):
     return X,y,classes.tolist(),'Balanced accuracy'
 
 
-def cv_for(y,task,ordered=False):
+def folds_for(wf):
+    value=wf.train_settings.get('folds',5)
+    return value if value in FOLDS else 5
+
+
+def cv_for(y,task,ordered=False,folds=5):
     if task=='Classification':
-        if min(np.unique(y,return_counts=True)[1])<5:raise ValueError('Five-fold classification needs at least five training rows in every class. Add data or revise the problem.')
-        return StratifiedKFold(n_splits=5,shuffle=True,random_state=RANDOM_STATE)
-    if len(y)<5:raise ValueError('Five-fold validation needs at least five training rows.')
+        if min(np.unique(y,return_counts=True)[1])<folds:raise ValueError(f'Cross-validation with {folds} folds needs at least {folds} training rows in every class. Choose fewer folds, add data or revise the problem.')
+        return StratifiedKFold(n_splits=folds,shuffle=True,random_state=RANDOM_STATE)
+    if len(y)<folds:raise ValueError(f'Cross-validation with {folds} folds needs at least {folds} training rows.')
     # Over time, every check must learn from the past and predict what came later.
-    if ordered and len(y)>=30:return TimeSeriesSplit(n_splits=5)
-    return KFold(n_splits=5,shuffle=True,random_state=RANDOM_STATE)
+    if ordered and len(y)>=6*folds:return TimeSeriesSplit(n_splits=folds)
+    return KFold(n_splits=folds,shuffle=True,random_state=RANDOM_STATE)
 
 
 def over_time(wf):
     return bool(wf.split_indices) and wf.split_indices.get('strategy')=='Date' and wf.problem['task']=='Regression'
 
 
-# Every model gets all of these in the same five checks. The first one is used for tuning.
+# Every model gets all of these in the same checks. The first one is used for tuning.
 MEASURES={
     'ROC AUC':{'ROC AUC':'roc_auc','Accuracy':'accuracy','Precision':make_scorer(precision_score,zero_division=0),'Recall':make_scorer(recall_score,zero_division=0),'F1 score':make_scorer(f1_score,zero_division=0),'Log loss':'neg_log_loss'},
     'Balanced accuracy':{'Balanced accuracy':'balanced_accuracy','Accuracy':'accuracy','F1 score':'f1_macro'},
@@ -86,7 +92,7 @@ def train_models(wf,keys,progress=lambda *args:None):
     if test_was_used(wf):raise ValueError('Final test has already been revealed for this split. Models are locked.')
     if wf.problem['task']=='Clustering':return train_clusters(wf,progress)
     X,y,classes,metric=training_data(wf);task=wf.problem['task'];positions=np.sort(tuning_positions(y,task)) if over_time(wf) else tuning_positions(y,task)
-    sampleX=X.iloc[positions];sampley=y[positions];folds=cv_for(sampley,task,over_time(wf));models=registry(task)
+    sampleX=X.iloc[positions];sampley=y[positions];n_folds=folds_for(wf);folds=cv_for(sampley,task,over_time(wf),n_folds);models=registry(task)
     selected=list(dict.fromkeys(['baseline']+list(keys)))
     if any(key not in models for key in selected):raise ValueError('Choose available models.')
     wf.invalidate_from('train')
@@ -98,19 +104,19 @@ def train_models(wf,keys,progress=lambda *args:None):
             search.fit(sampleX,sampley)
             index=search.best_index_
             found=search.cv_results_
-            def folds_of(name,i):return np.array([found[f'split{fold}_test_{name}'][i] for fold in range(5)],dtype=float)
+            def folds_of(name,i):return np.array([found[f'split{fold}_test_{name}'][i] for fold in range(n_folds)],dtype=float)
             scores=folds_of(metric,index);others={};steps=[]
             for name in MEASURES[metric]:
                 values=folds_of(name,index)*(-1 if name in LOWER else 1)
-                if np.isfinite(values).all():others[name]={'mean':float(values.mean()),'se':float(values.std(ddof=1)/np.sqrt(5))}
+                if np.isfinite(values).all():others[name]={'mean':float(values.mean()),'se':float(values.std(ddof=1)/np.sqrt(n_folds))}
             for i,params in enumerate(found['params']):
                 values=folds_of(metric,i)*(-1 if metric in LOWER else 1)
-                steps.append({'params':params,'mean':float(values.mean()),'se':float(values.std(ddof=1)/np.sqrt(5)),'best':i==index})
+                steps.append({'params':params,'mean':float(values.mean()),'se':float(values.std(ddof=1)/np.sqrt(n_folds)),'best':i==index})
             if not np.isfinite(scores).all():raise ValueError('Cross-validation returned an undefined score.')
-            mean=float(scores.mean());se=float(scores.std(ddof=1)/np.sqrt(5))
-            wf.trained_results[key]={'status':'ok','label':spec.label,'metric':metric,'mean':-mean if metric=='RMSE' else mean,'se':se,'fold_scores':(-scores if metric=='RMSE' else scores).tolist(),'params':search.best_params_,'scores':others,'tuning':steps,'simplicity':spec.simplicity,'pipeline':search.best_estimator_,'tuning_rows':len(sampleX),'training_rows':len(X),'classes':classes,'combinations':len(ParameterGrid(spec.grid))}
+            mean=float(scores.mean());se=float(scores.std(ddof=1)/np.sqrt(n_folds))
+            wf.trained_results[key]={'status':'ok','label':spec.label,'metric':metric,'mean':-mean if metric=='RMSE' else mean,'se':se,'fold_scores':(-scores if metric=='RMSE' else scores).tolist(),'params':search.best_params_,'scores':others,'folds':n_folds,'tuning':steps,'simplicity':spec.simplicity,'pipeline':search.best_estimator_,'tuning_rows':len(sampleX),'training_rows':len(X),'classes':classes,'combinations':len(ParameterGrid(spec.grid))}
         except Exception as exc:
-            wf.trained_results[key]={'status':'failed','label':spec.label,'reason':'This model could not complete five-fold validation. Check class counts, input types or model suitability.','error_type':type(exc).__name__}
+            wf.trained_results[key]={'status':'failed','label':spec.label,'reason':'This model could not complete cross-validation. Check class counts, input types or model suitability.','error_type':type(exc).__name__}
         progress(f'Finished {spec.label}',i+1,len(selected))
     if any(r['status']=='ok' for r in wf.trained_results.values()):wf.complete('train')
     return wf.trained_results
@@ -183,7 +189,7 @@ def oof_probabilities(wf):
     if 'oof_probability' not in record:
         X,y,_,metric=training_data(wf)
         if metric!='ROC AUC':raise ValueError('A binary outcome is needed for a cutoff.')
-        probabilities=cross_val_predict(clone(record['pipeline']),X,y,cv=cv_for(y,'Classification'),method='predict_proba',n_jobs=1)
+        probabilities=cross_val_predict(clone(record['pipeline']),X,y,cv=cv_for(y,'Classification',folds=record.get('folds',5)),method='predict_proba',n_jobs=1)
         record['oof_probability']=probabilities[:,1]
         record['oof_y']=y
     return record['oof_y'],record['oof_probability']

@@ -5,7 +5,7 @@ import plotly.express as px
 from src import ui
 from src.eda import style,COLORS
 from src.models import registry
-from src.training import train_models,leaderboard,recommend,choose_model,importance,cluster_profiles,training_data,scoreboard,too_good,over_time,measures_table,available_measures,chosen_measure,LOWER
+from src.training import train_models,leaderboard,recommend,choose_model,importance,cluster_profiles,training_data,scoreboard,too_good,over_time,measures_table,folds_for,FOLDS,available_measures,chosen_measure,LOWER
 from src.decision import cutoff_analysis,confirm_cutoff
 from src.evaluation import final_test,test_was_used,all_measures,class_measures
 from src.explain import SETTINGS,TUNING,DECIDES,setting_text,tuning_table,coefficients,tree_rules
@@ -35,15 +35,32 @@ def measures_view(result):
     st.dataframe(pd.DataFrame(rows,columns=['Measure','Result','What it means']),hide_index=True,width='stretch',height=36*(len(rows)+1)+4,column_config={'Measure':st.column_config.TextColumn(width=125),'Result':st.column_config.TextColumn(width=85),'What it means':st.column_config.TextColumn(width='large')})
 
 
+def elbow_chart(record):
+    """Score against the setting, for models with one numeric setting. None for all others."""
+    import plotly.graph_objects as go
+    steps=record['tuning'];names={n for s in steps for n in s['params']}
+    if len(names)!=1 or len(steps)<3:return None
+    name=names.pop();values=[s['params'][name] for s in steps]
+    if not all(isinstance(v,(int,float)) and not isinstance(v,bool) for v in values):return None
+    word=name.removeprefix('model__');metric=record['metric'];best=next(s for s in steps if s['best'])
+    fig=go.Figure(go.Scatter(x=values,y=[s['mean'] for s in steps],error_y=dict(type='data',array=[s['se'] for s in steps],color='#94A3B8',thickness=1.2,width=4),mode='lines+markers',name='Tried',line=dict(color='#94A3B8',width=2),marker=dict(size=8,color='#94A3B8'),hovertemplate='%{x}: %{y:,.3f}<extra></extra>'))
+    fig.add_scatter(x=[best['params'][name]],y=[best['mean']],mode='markers',name='Best',marker=dict(size=13,color=COLORS[0],line=dict(color='white',width=2)),hovertemplate='Best %{x}: %{y:,.3f}<extra></extra>')
+    style(fig).update_layout(height=320,margin=dict(l=20,r=30,t=20,b=20),legend=dict(orientation='h',yanchor='bottom',y=1.02,x=0))
+    fig.update_xaxes(title=SETTINGS.get(word,word),type='log' if word in ('C','alpha','alpha_ratio') else 'linear',tickvals=values,ticktext=[f'{v:g}' for v in values]);fig.update_yaxes(title=metric+(' · lower is better' if metric in LOWER else ' · higher is better'))
+    return fig
+
+
 def tuning_view(wf,key):
     record=wf.trained_results[key];steps=record.get('tuning') or []
-    st.write(TUNING.get(key,'')+' FinSight tried every setting in the same five checks and kept the best one.' if len(steps)>1 else TUNING.get(key,''))
+    st.write(TUNING.get(key,'')+' FinSight tried every setting in the same cross-validation and kept the best one.' if len(steps)>1 else TUNING.get(key,''))
     if len(steps)>1:
         metric=record['metric'];table=pd.DataFrame([{'Setting':setting_text(s['params']),'Score':s['mean'],'Error':s['se'],'Choice':'Best' if s['best'] else 'Tried'} for s in steps])
         fig=px.scatter(table,x='Score',y='Setting',error_x='Error',color='Choice',color_discrete_map={'Best':COLORS[0],'Tried':'#94A3B8'},category_orders={'Setting':table.Setting.tolist()})
         fig.update_traces(marker_size=11);style(fig).update_layout(height=110+32*len(table),margin=dict(l=20,r=30,t=20,b=20),legend=dict(orientation='h',yanchor='bottom',y=1.02,x=0))
         fig.update_yaxes(title=None);fig.update_xaxes(title=metric+(' · lower is better' if metric in LOWER else ' · higher is better'))
-        st.plotly_chart(fig,width='stretch',key='tuning_chart',config={'displayModeBar':False})
+        curve=elbow_chart(record)
+        if curve is not None:st.caption('How the score changes with the setting. Look for the elbow, the point after which the curve is almost flat. A flat curve means that the exact value hardly matters.')
+        st.plotly_chart(fig if curve is None else curve,width='stretch',key='tuning_chart',config={'displayModeBar':False})
     st.markdown('**Best settings of all models**');st.dataframe(tuning_table(wf),hide_index=True,width='stretch',column_config={'Model':st.column_config.TextColumn(width=140),'Settings tried':st.column_config.NumberColumn(width=90),'Best setting':st.column_config.TextColumn(width='large')})
 
 
@@ -130,7 +147,10 @@ def render_train():
         def changed():wf.train_settings['keys']=list(st.session_state.train_model_keys)
         keys=st.multiselect('Models to compare',options,key='train_model_keys',format_func=lambda k:models[k].label,on_change=changed,disabled=frozen)
         _,_,_,metric=training_data(wf)
-        st.caption(f'Each model is checked with five-fold cross-validation and tuned automatically. Score: {SCORES[metric]}. A simple baseline is always included for comparison.'+(' Your records are ordered over time, so every check learns from earlier records and predicts later ones.' if over_time(wf) else ''))
+        st.session_state.train_folds=folds_for(wf)
+        def refold():wf.train_settings['folds']=st.session_state.train_folds
+        folds=st.selectbox('Cross-validation folds',FOLDS,key='train_folds',on_change=refold,disabled=frozen,format_func=lambda n:f'{n} folds'+(' (recommended)' if n==5 else ' (faster)' if n==3 else ' (slower, steadier)'),help='The training data is cut into this many parts. Each part is used once to check a model that learned from the others. Click Train again after a change.')
+        st.caption(f'Each model is checked with {folds}-fold cross-validation and tuned automatically. Score: {SCORES[metric]}. A simple baseline is always included for comparison.'+(' Your records are ordered over time, so every check learns from earlier records and predicts later ones.' if over_time(wf) else ''))
         if len(wf.analysis_df)>10000:st.info('Tuning uses a reproducible 10,000-row training sample. The final fit and cutoff predictions use all training rows.')
     done=wf.is_complete('train');slot=st.container()
     if done and slot.button('Train again',disabled=frozen,icon=':material/model_training:'):start=True
@@ -187,7 +207,7 @@ def render_compare():
         score_table(wf,suggested,measure)
         if 'Precision' in options:st.caption('Accuracy, precision, recall and F1 use a cutoff of 0.5 here. You set the real cutoff in the next step.')
         with st.expander('How FinSight compares models'):
-            st.write('Each score is the average of five checks on parts of the training data that the model had not learned from. The line on each bar shows the uncertainty (one standard error). FinSight picks the simplest model within one standard error of the best. RMSE is better when lower; the other scores are better when higher. The final test comes later.')
+            st.write(f"Each score is the average of {wf.trained_results[suggested].get('folds',5)} checks on parts" ' of the training data that the model had not learned from. The line on each bar shows the uncertainty (one standard error). FinSight picks the simplest model within one standard error of the best. RMSE is better when lower; the other scores are better when higher. The final test comes later.')
     value=wf.chosen_model if frozen and wf.chosen_model in good else wf.compare_draft if wf.compare_draft in good else wf.chosen_model if wf.chosen_model in good else suggested
     st.session_state.compare_model_key=value
     def changed():wf.compare_draft=st.session_state.compare_model_key
