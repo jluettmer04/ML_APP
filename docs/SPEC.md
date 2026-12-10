@@ -320,13 +320,3 @@ I will copy the raw files into `sample_data/` myself if you can't reach them. Te
 | **8 Polish & ship** | Visual polish pass (screenshot every page, fix inconsistencies), README, demo script, full test suite, deployment prep | All tests green; fresh-venv run OK |
 
 **Priority if time is short:** Phases 1 to 6 on the classification path with the demo dataset come first. Regression and clustering may be simpler, but must not break.
-
-## 13. Working rules for you (save as `AGENTS.md`)
-- Work on my current branch. Small commits per phase with clear messages. Never commit to `main`, never commit secrets or private data.
-- Before you say something works: run `pytest`, start the app, walk through the affected pages with the demo dataset, and show screenshots or describe exactly what you saw.
-- Keep the UI logic in `app_pages/` and all the analytics in `src/` (pure functions that can be tested without Streamlit).
-- If the spec is ambiguous or conflicts with existing code, ask; don't guess. If you deviate from the spec, say so and say why.
-- After each phase, give me: what you built, the files changed, the test results, known issues, and what's next.
-- Explain the ML decisions in plain words. I must be able to defend every choice in a Q&A.
-
-**Start now with Phase 0.**
