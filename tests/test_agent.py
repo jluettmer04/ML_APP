@@ -232,3 +232,10 @@ def test_model_results_are_available_to_the_agent_after_training(monkeypatch):
     wf = state(); client = Mock(guide('Random forest scores 0.78.')); ask(wf, 'explore', 'Which model?', client=client); assert 'Random forest' not in str(client.inputs[0]['input'])
     wf.trained_results = {'forest': {}}; client = Mock(guide('Random forest scores 0.78.')); result = ask(wf, 'explore', 'Which model?', client=client)
     assert 'Random forest' in str(client.inputs[0]['input']) and '0.78' in result['plan']['answer'] and len(client.inputs) == 1
+
+
+@pytest.mark.parametrize('goal,period', [('Predict whether a customer defaults within 90 days', 'within 90 days'), ('Who will leave next quarter?', 'next quarter'), ('12-month default risk', '12-month'), ('Which customers over 60 default?', None), ('Predict LoanDefault', None)])
+def test_a_time_frame_in_the_goal_is_always_pointed_out(goal, period):
+    wf = state(); client = Mock(); result = ask(wf, 'define', goal, client=client)
+    assert (period in result['caution'] and 'finish?' in result['caution']) if period else result['caution'] is None
+    assert ('time_frame_in_request' in client.inputs[0]['input'][0]['content']) is bool(period)

@@ -162,6 +162,8 @@ def suggestions(wf, step):
     usable = [c for c in frame if kinds.get(c) not in ('Identifier', 'Ignore', 'Text')]
     numbers = [c for c in usable if c in numeric_columns(frame) and frame[c].nunique() > 10 and c != target]
     groups = [c for c in usable if kinds.get(c) == 'Category' and 2 <= len(label_counts(wf, c)) <= 8 and c != target]
+    if step in ('predict', 'report') and wf.trained_results: return ['How reliable are these predictions?', 'Which factors matter most?', 'Explain the results in plain words.']
+    if step == 'cutoff': return ['What does the cutoff mean?', 'What does a missed case cost me?', 'Which model did I choose?']
     if wf.trained_results: return ['Which model should I choose, and why?', 'Which factors matter most?', 'Explain the results in plain words.']
     ideas = []
     binary = [c for c in usable if kinds.get(c) == 'Category' and frame[c].nunique() == 2]
@@ -202,6 +204,7 @@ def proposal(wf, step):
             out = [v['column'] for v in plan['features'] if not v['use']]
             st.markdown(f"**Use:** {len(plan['features']) - len(out)} columns   **Leave out:** {len(out)} columns")
             if out: st.caption('Left out: ' + ', '.join(text(c) for c in out[:12]) + (f' and {len(out) - 12} more' if len(out) > 12 else ''))
+        if answer.get('caution'): st.caption(':material/schedule: ' + text(answer['caution']))
         for error in answer.get('validation_errors', []): st.warning(error)
         if accepted: st.success('Accepted. Check the result below and confirm this step.', icon=':material/check:')
         with st.container(horizontal=True):

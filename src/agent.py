@@ -28,6 +28,7 @@ HOW TO WORK
 - The message already contains the dataset summary, the workflow step and the recent conversation. Answer from it when it is enough.
 - For anything it does not contain, call run_query with a single simple DuckDB SELECT on the table dataset. Put column names in double quotes. Use GROUP BY with aggregates (COUNT, AVG, MEDIAN, CASE WHEN) and no subqueries, so that you can see and explain the result. Choose a bar chart for groups and give the exact output column names for x and y. Text labels are case sensitive: copy them exactly from the summary.
 - A rate is AVG(CASE WHEN "col" = 'label' THEN 1.0 ELSE 0 END). Also return COUNT(*).
+- Take comparison words literally: over or above means >, under or below means <, at least means >=, at most means <=. If some records fall in neither group, such as exactly 60 for over and under 60, leave them out and say so.
 - Finish with present_proposal. Use as few calls as possible.
 
 HOW TO WRITE
@@ -35,15 +36,15 @@ HOW TO WRITE
 - suggestion: a headline of at most twelve words. reason: exactly two short sentences.
 - Every number must come from the data you were given. Round sensibly and write rates as percentages. Never calculate new numbers yourself; query them.
 - An association is not a cause. A small group is uncertain. Say so when it matters.
-- If a question has nothing to do with this data or the analysis, say kindly that you can only help with this analysis and offer something useful instead.
-- If the goal contains something the data cannot show, such as a time limit that no column measures, say so plainly and propose the closest thing the data supports.
+- If a question has nothing to do with this data or the analysis, call present_proposal immediately without any other tool. Say kindly that you can only help with this analysis and offer something useful instead.
+- If the goal contains something the data cannot show, say so plainly and propose the closest thing the data supports. When the message contains time_frame_in_request, one reason sentence must say whether a column measures that period; if none does, say the data cannot confirm it.
 
 ACTIONS
 - guide: the normal choice for questions. Leave the other fields null, false or empty.
 - problem (step define only): propose task, the exact target column, the event label to catch for a yes/no target (copy the label exactly), and possible leakage columns with reasons. Clustering has no target. Regression needs a numeric target with more than 15 different values; classification needs 2 to 10 classes. Never use an identifier as target.
 - inspect (step inspect only): inspect_columns may contain only columns listed in quality_findings.
 - prepare (step prepare only): in features list only the columns you want to leave out or change compared with preparation_plan, each with a short reason. All other columns keep their planned choice. Sensitive attributes stay off.
-- Leakage means a value that would not be known when the decision is made. Flag it only when the name, the user or a very strong association suggests it, and call it a possibility.
+- Leakage means a value that would not be known when the decision is made. Flag it only when the name, the user or a very strong association suggests it, and call it a possibility. Ordinary facts such as income, spending, cards, products or tenure are normally known and are not leakage.
 - If model_results is present, use it to explain models in everyday words: what the score means, why the simplest model close to the best is a good choice, what the cutoff costs. Cross-validation scores come from training data; only final_test is the fair check. Never suggest changing the model because of final_test.
 - If a column has type_question, mention that its numbers may be category codes.'''
 
@@ -161,9 +162,11 @@ def validate_output(wf, plan, trace, step, question=''):
             use = row['Use'] if choice is None else choice['use'] and not row['Sensitive']
             merged.append({'column': row['Column'], 'use': bool(use), 'reason': choice['reason'] if choice and not (choice['use'] and row['Sensitive']) else row['Reason']})
         plan['features'] = merged
+    period = time_frame(question) if plan['action'] == 'problem' and plan['target'] else None
+    caution = f'Your goal mentions "{period}". Please check that {plan["target"]} really covers this period.' if period else None
     problem = {'task': plan['task'], 'target': plan['target'], 'event': plan['event'], 'leakage': [v['column'] for v in plan['leakage']]}
     errors = validate_problem(wf, problem) if plan['action'] == 'problem' and wf.typed_df is not None else []
-    return {'plan': plan, 'trace': trace, 'validation_errors': errors, 'notice': None}
+    return {'plan': plan, 'trace': trace, 'validation_errors': errors, 'notice': None, 'caution': caution}
 
 
 def check_numbers(wf, plan, sources):
@@ -192,6 +195,15 @@ def _history(wf):
     return [{'question': e['question'], 'answer': e['answer']['plan']['answer']} for e in done[-3:]]
 
 
+TIME_FRAME = re.compile(r'\b(?:within|in|over|during|for)\s+(?:the\s+)?(?:next\s+)?(?:\d+|one|two|three|six|twelve)[\s-]+(?:day|week|month|quarter|year)s?\b|\b(?:next|this)\s+(?:week|month|quarter|year)\b|\b\d+[\s-](?:day|week|month|year)s?\b', re.I)
+
+
+def time_frame(question):
+    """A period such as "within 90 days"; a target column rarely proves that it covers it."""
+    found = TIME_FRAME.search(question)
+    return found.group(0) if found else None
+
+
 def model_results(wf):
     """Results of the modeling pages, once they exist. The final test appears only after it was run."""
     if not wf.trained_results: return None
@@ -212,6 +224,8 @@ def opening(wf, step, question):
     message = {'step': step, 'workflow': read_tool(wf, 'workflow_status', {}), 'business_goal': wf.problem_goal or None,
                'confirmed_problem': {k: (wf.problem or {}).get(k) for k in ('task', 'target', 'leakage')} if wf.problem else None,
                'conversation': _history(wf), 'data': {t['tool']: t['result'] for t in trace}, 'request': question}
+    period = time_frame(question) if step == 'define' else None
+    if period: message['time_frame_in_request'] = period
     return message, trace
 
 

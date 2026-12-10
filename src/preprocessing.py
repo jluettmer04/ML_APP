@@ -112,14 +112,28 @@ def leakage_findings(training,problem,features):
     return flags
 
 
+SENSITIVE={'gender','sex','race','ethnicity','ethnic','religion','religious','marital','marriage','married','political','party','disability','disabled','nationality','citizenship','pregnant','pregnancy'}
+THINGS={'home','house','building','property','account','loan','car','vehicle','card','asset','company','firm','business','policy','contract'}
+
+
+def name_words(column):
+    """Split snake_case, spaces and CamelCase: MaritalStatus -> marital, status."""
+    return {w.casefold() for w in re.findall(r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+|[^\W\d_a-zA-Z]+',str(column))}
+
+
+def is_sensitive(words):
+    # Age describes a person unless the name says whose age it is, such as home_age.
+    return bool(words & SENSITIVE) or ('age' in words and not words & THINGS)
+
+
 def preparation_recommendations(wf):
     frame=wf.analysis_df;roles=dict(zip(wf.column_types.Column,wf.column_types['Use as']))
     target=(wf.problem or {}).get('target');leakage=(wf.problem or {}).get('leakage',[])
     flags={v['column']:v for v in wf.prepare_findings} if wf.split_indices is not None else {}
     result=[]
     for c in frame:
-        words=set(re.findall(r'[\w]+',c.casefold().replace('_',' ')))
-        sensitive=bool(words & {'age','gender','sex','race','ethnicity','religion','marital','marriage','political','disability','nationality'})
+        words=name_words(c)
+        sensitive=is_sensitive(words)
         post=bool(words & {'after','post','chargeoff','paid','duration'})
         use=True;reason='Available input; confirm that it is known when the decision is made.'
         if c==target:use=False;reason='This is the outcome to predict, not an input.'

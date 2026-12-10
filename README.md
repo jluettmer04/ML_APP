@@ -1,12 +1,10 @@
 # FinSight
 
-FinSight guides financial analysts through a machine learning analysis in plain language. This release delivers Upload, Inspect, Explore, Define problem, Prepare and a bounded AI planning agent. Home and all eleven workflow routes exist; Predict and Report remain guarded placeholders. Inspect records explicit data-review decisions; Explore provides descriptive findings and Plotly charts without inventing an outcome.
-
-![FinSight Home](docs/screenshots/upload-fixes/home-1440x900.png)
+FinSight guides financial analysts through a complete machine learning analysis in plain language. **All 11 workflow steps are available**, from uploading a spreadsheet to scoring new cases and downloading a report. It supports classification, regression and clustering. The optional AI agent proposes and explains; tested Python functions calculate; the analyst confirms decisions.
 
 ## Run locally
 
-Use Python 3.11. An API key is optional; the full built workflow works manually.
+Use Python 3.11. An OpenAI key is optional: the full workflow works manually.
 
 ```bash
 python3.11 -m venv .venv
@@ -15,107 +13,105 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Open the URL printed by Streamlit. For Streamlit Community Cloud, select this repository, your feature branch, `app.py`, and Python 3.11 in Advanced settings. There is no deployed instance yet.
+Open the URL printed by Streamlit. To enable the agent, configure `OPENAI_API_KEY` and optionally `OPENAI_MODEL` in Streamlit secrets. Never commit credentials. The default model is defined once in `src/agent.py`.
 
-## Try Upload
+For Streamlit Community Cloud, select this repository, the branch you want to deploy, `app.py`, and Python 3.11. Configure credentials in the deployment's secrets settings. A public deployment URL has not yet been added here.
 
-1. Choose **Try with sample data** on Home, or **Start with my data** to upload a CSV, TSV, XLS or XLSX file.
-2. Review the row count, column count, empty-cell percentage and repeated rows.
-3. Review **Data preview**. Open **Column types** or **Reading and data notes** for more detail. Column names and values come from the file; no outcome or categories are preselected.
-4. Correct **Use as** in Column types if a suggested type is wrong. For parsing issues, expand **File settings** to override separator, encoding, decimal mark, worksheet or missing-value tokens.
-5. Select **Use this dataset** once to confirm and open Inspect. Review issues, explicitly keep or exclude columns and keep or remove duplicate rows, then confirm to open Explore. Later steps stay gated. If date order is ambiguous, choose Month first or Day first in Column types before confirming.
+## Try the app in 3 minutes
 
-Changing a file, parsing rule or type choice cancels confirmation and discards downstream artifacts. Returning to a page preserves all settings, types, date choices and confirmed work. **Replace file** opens a chooser and keeps the current dataset until a replacement is selected. New files start with automatic settings. The sidebar reflects changes in the same run.
+After starting the app, use the small generated sample to try the whole workflow without an API key:
 
-## Workflow
+1. **Upload:** choose **Try with sample data** on Home, review the preview, then select **Use this dataset**. The sample has 48 synthetic records and contains no real customers.
+2. **Inspect and Explore:** review the preselected recommendations, confirm the review, look at a distribution, then continue to Define problem.
+3. **Define problem:** enter “Predict whether a payment will be late.” Open **Change the plan yourself**, choose **Predict a category**, select `payment_status`, and choose `Late` as the outcome to catch. Confirm the problem. With a key, you can instead ask the agent to suggest the plan and review it.
+4. **Prepare:** keep the suggested inputs. Choose **Random 80/20 split** for this quick demonstration, create the training split, then confirm preparation. In a real time-ordered analysis, consider the recommended date split instead.
+5. **Train & tune:** select only **Logistic regression** for a fast run; the simple baseline is included automatically. Train, then continue to Compare.
+6. **Compare:** review the CV scores and recommendation, select a model, and confirm it.
+7. **Decide cutoff:** keep the example missed-event and false-alarm costs of **5** and **1**, calculate the training cost comparison, then fix the cutoff.
+8. **Final test:** select **Run final test once**. Review the stored result before continuing to predictions.
+9. **Predict:** choose **Load a customer from your data**, then **Predict**. Review the prediction and its main factors. The **Many customers** tab also accepts a file of new cases and offers a template and downloadable results.
+10. **Report:** continue to Report and select **Download report**. The HTML opens in a browser and can be printed to PDF. The trained model and available batch predictions can also be downloaded.
 
-- Data: Upload → Inspect → Explore
-- Model: Define problem → Prepare → Train & tune → Compare & choose
-- Decide: Decide cutoff → Final test → Predict new customers
-- Report: Report
+The synthetic sample's payment outcome was generated independently of its inputs. It demonstrates the software, **not useful financial predictive performance**; a baseline recommendation or weak test result is expected. Use an appropriate real dataset and a clearly defined outcome for substantive analysis. The course datasets are not copied into this repository.
 
-Every route checks all earlier completion flags. Placeholder pages cannot mark themselves complete. One `WorkflowState` object in session state holds data, metadata and future analysis artifacts.
+## All 11 workflow steps
 
-## Upload behavior and limits
+| Step | Page | Available behavior |
+|---|---|---|
+| 1 | Upload | Read a spreadsheet, correct types and confirm the dataset. |
+| 2 | Inspect | Review quality findings and accept or change recommended actions. |
+| 3 | Explore | View distributions, associations, group comparisons and correlations. |
+| 4 | Define problem | Confirm the task, target, event and possible leakage. |
+| 5 | Prepare | Choose inputs, reserve the split and define an unfitted pipeline. |
+| 6 | Train & tune | Compare models with training-only cross-validation, or fit candidate cluster counts. |
+| 7 | Compare & choose | Review CV uncertainty, the recommendation and important factors; choose one model. |
+| 8 | Decide cutoff | Fix a binary decision rule using out-of-fold training predictions and business costs. |
+| 9 | Final test | Assess the fixed choice once on held-out rows. |
+| 10 | Predict new customers | Score one case or a batch with the final refitted model. |
+| 11 | Report | Review the analysis, limitations and next steps; download the report and model. |
 
-- CSV/TSV: automatic comma, semicolon, tab or pipe detection; UTF-8, UTF-16 or Windows encoding detection; editable overrides. Zero-padded codes are preserved.
-- Excel: `.xls` and `.xlsx`, with worksheet and header-row selection. Formula cells use the workbook's last saved values.
-- Currency signs, thousands grouping, decimal commas and percentages are recognized. Percentages are stored as fractions: `12.5%` becomes `0.125`. Formats such as `01/31/2024` and `31.01.2024` become dates. Ambiguous date order requires an explicit choice.
-- Blank headers receive unique names, duplicate headers are renamed, and empty trailing separators are removed, with a short note for each repair. Populated cells are never dropped to make a malformed row fit.
-- Empty markers include `NA`, `N/A`, `NULL`, `null`, `NaN`, `nan`, `None`, `?`, `-`, and `#N/A`. The list is editable.
-- Empty, genuinely malformed and unsupported files get actionable errors. Non-numeric or infinite values cannot be confirmed as Number; unreadable dates cannot be confirmed as Date.
-- Limits: 200 MB uploaded file, 200 MB expanded workbook, 100,000 observations, 500 columns. These are safety ceilings, not a guarantee that every file near those limits fits the deployment's memory budget.
-- `raw_df` preserves the source values separately from a validated `typed_df`. Future analysis must use `wf.analysis_df`, which exposes the confirmed typed table. The preview shows typed, right-aligned numbers. No imputation, encoding, scaling or model fitting runs in this release. Target selection requires explicit confirmation in Define problem.
+The sidebar groups these steps into **Data, Model, Decide and Report**. Each step checks its prerequisites. Classification with more than two classes and regression skip the binary cutoff; clustering skips cutoff and supervised Final test, with an explanation.
 
-## Verification and design evidence
+## Data and preparation
+
+- Upload CSV, TSV, XLS or XLSX files. Text encodings, separators, decimal marks, worksheets, header rows and empty-value markers are configurable. Short title rows can trigger a suggested header row.
+- Blank and duplicate headers and empty trailing separators are repaired with notes. Populated cells are not silently discarded to make a broken row fit.
+- Currency signs, grouping separators, percentages and common date formats are recognized. Ambiguous decimal or date interpretations require a choice. Small sets of whole numbers prompt a check for category codes.
+- Source values remain separate from the confirmed typed table. Ignored columns are excluded from analysis. Inspect recommendations take effect only on confirmation; no missing values are filled there.
+- Limits are 200 MB uploaded/expanded workbook, 100,000 rows and 500 columns. Large files may still exceed deployment memory. Parsing is temporarily cached for up to thirty minutes; Upload also caches typed columns and validation.
+- Prepare excludes reference codes and sensitive fields by default, flags possible leakage, and asks whether an input would be known at decision time. The user can review the choices. Missing targets are removed before splitting.
+- Labeled tasks use an 80/20 split with fixed random state 42, stratified for random classification splits. Time-ordered data recommends an earlier/later date split. Clustering reserves no supervised test sample.
+- After reserving a split, exploratory views, agent read tools and SQL use training rows only. The final test is the gateway to held-out outcomes. Predict subsequently refits the fixed model on all labeled records while retaining the independent test result as its performance estimate.
+
+## Models and analytical safeguards
+
+Classification offers a baseline, logistic regression, pruned CART, random forest and gradient boosting. Regression offers a baseline, linear, ridge, lasso, CART and random forest. Every candidate includes the prepared preprocessing pipeline: training-median imputation and scaling for numbers, and most-frequent imputation plus one-hot encoding for categories. Nullable pandas values and unseen categories are supported.
+
+Search uses five training-only CV folds and at most eight settings per model. Above 10,000 training rows, tuning uses a reproducible sample. Binary outcomes use ROC AUC, multiple classes use balanced accuracy, and regression uses RMSE. Pruning candidates come from each fold's training-data pruning path; Lasso penalties scale with that fold's target. Preprocessing is fitted inside each fold. Failed models do not stop the remaining searches.
+
+Compare shows mean CV scores and standard errors, recommends the simplest model within one standard error of the best, and provides training-only permutation importance. Correlations and importance describe associations, not causes. Tuning CV and cutoff estimates can be optimistic because settings were selected on the same training data.
+
+**Model and cutoff are fixed before Final test.** The cost rule uses out-of-fold training predictions. Final test fits the chosen pipeline on all training rows and evaluates it on the reserved rows once. The session remembers consumed held-out splits, including after later artifacts are reset. Upstream edits show a warning before later work is discarded; navigation alone preserves decisions.
+
+K-Means tries two through eight groups, with elbow and silhouette charts and group profiles. Grouping is exploratory and does not provide a supervised prediction-performance claim.
+
+## Agent, privacy and reports
+
+Agent requests are explicit, bounded and cached. The agent can explain model results and calculate grouped answers with validated read-only DuckDB SQL. External access, extension loading and Python variable replacement scans are disabled, with a query deadline. No model-written Python is executed.
+
+Only schema and summary evidence is supplied to OpenAI. Aggregate category labels may be included; identifiers and free text are withheld, and groups smaller than five are suppressed from returned query evidence. Row-level SQL results remain local. Use public or anonymized data, and never paste customer records into the chat. Provider failures leave manual controls available. Credentials and local environments are ignored by Git.
+
+Predict supports a single-case form, batch scoring, unknown categories, outcome-free input templates and CSV downloads. The final pipeline is refitted once and reused. Report combines the goal, model selection, decision rule, final results, main factors and limitations. HTML export works without AI; an executive summary is optional. Exported models are Python objects and should only be loaded from trusted sources.
+
+Educational decision support only. FinSight does not automatically approve or deny customers. Deployment, real-world validation and an appropriate financial use case remain the practitioner's responsibility.
+
+## Tests and project layout
 
 ```bash
 pip install -r requirements-dev.txt
-python -m playwright install chromium
 pytest -q
-# In another terminal, keep streamlit run app.py running:
-python scripts/browser_check.py
-python scripts/visual_check.py
+# Optional large-data checks, excluded by default:
+pytest -m slow
 ```
 
-The current [Upload fix review](docs/upload_fixes_review.md) records the regression-first tests, the exact Home round trip, the requirements check and new **1440×900** screenshots. The [original design review](docs/design_review.md) and [original screenshot gallery](docs/design-review.html) remain as historical evidence of the first build.
-
-Tests cover unfamiliar schemas, regional CSVs, Excel sheets, repairs, missing markers, numerical/date types, overrides, confirmation, state invalidation and route locking. Real-browser checks exercise file inputs, replacement, the exact A1 settings/navigation sequence, Excel recovery and ambiguous-date blocking. AppTest covers date-order choices and nonfirst-worksheet persistence. ML tests will be added with the later ML steps.
-
-## Structure
+Tests cover parsing and state, agent safeguards, training/test isolation, target-scale invariance, cutoff mathematics, single-use testing, new-case scoring and reports. The 45,000-row tests are marked slow.
 
 ```text
-app.py                    native st.navigation / st.Page router
-app_pages/                Home, Upload, Inspect, Explore, Define and guarded placeholders
-src/state.py              WorkflowState and invalidation
-src/workflow.py           ordered step definitions
+app.py                    Streamlit navigation and shared application shell
+app_pages/                Home and all eleven workflow pages
 src/dataio.py             file reading, inference and validation
-src/ui.py                 shared layouts and responsive styling
-src/sample.py             reproducible synthetic sample generator
-sample_data/              generated example and provenance
-tests/                    pure-function and Streamlit AppTest checks
-scripts/                  real-browser checks and screenshot capture
-.streamlit/config.toml    colors, typography and upload configuration
+src/state.py              durable workflow state and invalidation
+src/preprocessing.py      split and preprocessing plans
+src/models.py             bounded model registry and scale-aware estimators
+src/training.py           cross-validation, model comparison and clustering
+src/decision.py            training-only cutoff cost calculations
+src/evaluation.py          single-use held-out assessment
+src/scoring.py             final refit and new-case predictions
+src/report.py              report content and exports
+src/results_summary.py     JSON-safe aggregate results for the agent
+src/agent.py, src/tools.py  tool-calling assistant and validated calculations
+src/ui.py, src/agent_ui.py  shared presentation and assistant controls
+sample_data/               synthetic example and provenance
 ```
 
-## Scope, privacy and future safeguards
-
-Use public or anonymized records. Files are processed on the app server, with a session working copy and a temporary parsing cache retained for up to thirty minutes. OpenAI is called only after an explicit agent request when configured; only schema and aggregate statistics are supplied, with anonymous category tokens. Never enter customer records in the goal or chat. Credentials and local environments are ignored by Git.
-
-The course loan dataset and the other real sample datasets are not included. The included sample is synthetic and is not presented as course data. Model fitting, predictions, reports, and deployment are future phases. The planned analytics safeguards in `docs/SPEC.md` require splitting before fitted preprocessing, training-only cross-validation, one final test assessment, cutoffs based on out-of-fold training predictions, and refitting before scoring new cases.
-
-`docs/REQUIREMENTS.md` is checked at every phase boundary and takes precedence over `docs/SPEC.md`; explicit user instructions take precedence over both.
-
-Educational decision support only. FinSight must not make automated credit decisions.
-
-## Inspect and Explore
-
-Inspect lists actual issues by severity and preserves the original table. Nothing is imputed. Decisions are stored in WorkflowState and applied to a separate analysis view only on confirmation. Explore starts with calculated findings, provides distributions and automatic relationship charts, and requires an explicit outcome choice. Correlations show at most 15 ranked numeric columns; scatter plots show at most 5,000 reproducibly sampled populated pairs. Charts limit categorical displays to the 20 largest groups and disclose that limit. No chart implies causation.
-
-The notebook was read for reference and was not copied into the repository. See [phase validation](docs/data_pages_review.md). Run `python scripts/data_pages_check.py` against the running app for the two-page browser walkthrough and 1440×900 captures.
-
-
-## Agent and Define problem
-
-Describe the business goal, review the agent's proposed task, target and event, then accept or change it before confirming. The page chat can calculate grouped statistics and explain the available model results. It uses the configured OpenAI key only after a user action; all built analysis steps also work manually. The default model is defined in `src/agent.py`, with an optional `OPENAI_MODEL` override in Streamlit secrets. Never commit credentials.
-
-The merged agent provides real category labels in aggregate summaries, hides identifiers and free text, and only returns grouped query results to OpenAI when each group has at least five records. Row-level query results stay local. Calls are bounded to four per question and sixty per session, and verified answers are cached by dataset and workflow context. Errors leave manual controls available. All read tools use training rows after a split. Treat its recommendations as proposals to review, including whether the available data actually measures the requested outcome horizon.
-
-## Prepare
-
-Review each proposed input, reserve the split, then confirm the preparation plan. Sensitive fields and reference codes start excluded. Labeled tasks reserve an 80/20 split using random state 42, stratified for classification; time-ordered data recommends an earlier/later date split. Missing targets are removed before splitting. Clustering reserves no supervised test sample. After reservation, every built page, agent read tool and local SQL query uses training rows only; test values remain locked until Final test. Automatic leakage checks also use training rows only.
-
-The stored sklearn Pipeline is **unfitted**: training-median imputation and scaling for numbers; most-frequent imputation and one-hot encoding for categories, tolerating unseen values and pandas nullable/category dtypes. Later training must clone and fit this pipeline inside each cross-validation fold. Revising inputs preserves the reserved split; changing an earlier analysis step shows a reset warning first. Upload caches validation and typed columns, asks about ambiguous decimal marks, supports header-row selection, and asks whether a small set of whole numbers represents category codes. Explore excludes identifiers from defaults/findings and shows an explicitly chosen binary event's rate by group.
-
-Run `pytest -q` for the default suite. The 45,000-row tests are marked slow and excluded by default; run `pytest -m slow` explicitly when needed.
-
-
-## Train, compare, decide, test
-
-Train & tune offers a baseline, logistic regression, pruned CART, random forest and gradient boosting for classification; and a baseline, linear, ridge, lasso, CART and random forest for regression. Each candidate clones the prepared pipeline and uses five training-only CV folds with at most eight settings. Tuning above 10,000 training rows uses a reproducible sample. Binary targets use ROC AUC, multiple classes use balanced accuracy, and regression uses RMSE. Failed models do not stop the others. Compare shows mean CV score and standard error, recommends the simplest model within one standard error of the best, and shows training-only permutation importance.
-
-**Decide cutoff precedes Final test.** Error costs default to 5 for a missed event and 1 for a false alarm. The cutoff minimizes cost on five-fold out-of-fold predictions from all training rows. Fix the model and cutoff before pressing the single-use final assessment button. The chosen pipeline is refitted on all training rows, then assessed on the reserved test rows. The session remembers consumed held-out splits even if later artifacts are reset. Model and cutoff controls lock after test exposure. CV/tuning and cutoff estimates may be optimistic because hyperparameters were selected on the same training data; the final test is the independent check.
-
-Clustering fits K-Means for two through eight groups, shows elbow/silhouette evidence and group profiles, and skips cutoff and supervised testing. `src/results_summary.py` provides JSON-safe aggregate summaries for future agent tools, without estimators, record assignments or raw out-of-fold arrays. Actual categorical group labels are omitted from exported agent summaries.
-
-CART pruning strength is selected from representative quantiles of each training fold's pruning path. Lasso tunes a penalty ratio multiplied by that fold's target standard deviation. Both adapt to target units without fitting preprocessing on validation or test rows; each search still has at most eight candidates.
+`docs/REQUIREMENTS.md` takes precedence over `docs/SPEC.md`; explicit user instructions take precedence over both. Earlier design reviews in `docs/` describe historical releases rather than the current feature inventory.

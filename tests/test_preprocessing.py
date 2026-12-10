@@ -182,3 +182,9 @@ def test_mock_agent_proposes_each_prepare_input_without_applying():
     apply_proposal(wf,'prepare',result)
     assert wf.prepare_draft['choices']['gender ?'] is False and wf.split_indices is None
     assert len(client.inputs)==1
+
+
+@pytest.mark.parametrize('name,expected',[('Age',True),('customer_age',True),('age in years',True),('MaritalStatus',True),('PoliticalPartyMem',True),('Gender',True),('home_age',False),('AccountAge',False),('Average',False),('Sussex',False),('CardTenure',False),('HouseholdSize',False)])
+def test_sensitive_names_in_any_spelling(name,expected):
+    from src.preprocessing import name_words,is_sensitive
+    assert is_sensitive(name_words(name)) is expected
