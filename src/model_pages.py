@@ -81,7 +81,7 @@ def regression_result(wf,result):
     import plotly.graph_objects as go
     target=wf.problem['target']
     ui.metrics([('Average error (MAE)',number(result['mae'])),('Typical error (RMSE)',number(result['rmse'])),('Explained (R²)','Undefined' if result['r2'] is None else f"{result['r2']:.2f}")])
-    if result['r2'] is not None and result['r2']<=0:st.warning('Always guessing the average would have been at least as good. Do not rely on this model yet.')
+    if result['r2'] is not None and result['r2']<=0:st.warning('**R² is below zero:** the predictions miss these records by more than their own average would. This often happens when the test covers a period the model has never seen. Do not rely on this model yet.')
     else:st.markdown(f"On average, the prediction of **{text(target)}** is off by **{number(result['mae'])}**.")
     points=result.get('points')
     if not points:return

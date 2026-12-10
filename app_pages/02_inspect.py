@@ -1,6 +1,7 @@
 import hashlib
 import streamlit as st
 from src import ui
+from src.agent_ui import column_guide
 from src.eda import audit, reviewed_frame
 
 wf = st.session_state.wf
@@ -22,6 +23,7 @@ def render():
         else: st.markdown('### :green[:material/check_circle:] Your data looks good')
         st.write('FinSight looked for missing values, repeated rows, reference codes and unusual columns.' + (' Please decide on the points below.' if issues else ' It found no problems.'))
         ui.metrics([('Rows', f'{len(frame):,}'), ('Columns', f'{len(frame.columns):,}'), ('Empty cells', f'{frame.isna().mean().mean():.1%}' if frame.size else '0.0%'), ('Repeated rows', f'{int(frame.duplicated().sum()):,}')])
+    column_guide(wf, ask_here=True)
     for i, issue in enumerate(issues):
         with st.container(border=True, key=f'check_card_{i}'):
             left, right = st.columns([4, 1.5])

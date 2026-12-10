@@ -26,6 +26,32 @@ TASK_WORDS = {'Classification': 'Predict a category', 'Regression': 'Predict a n
 SILENT_STEPS = ('home', 'upload')
 
 
+# --- what the columns mean ---------------------------------------------------------------------
+def column_guide(wf, ask_here=False):
+    """The AI's guess at every column, with a caution note. A click starts it; other pages only show it again."""
+    import pandas as pd
+    from src.columns_guide import describe, stored
+    guide = stored(wf)
+    def show():
+        st.write(text(guide['summary']))
+        st.warning('**Please double-check.** The AI guessed this from column names and summary numbers, so it can be wrong. Confirm it with whoever made the file before you rely on it.', icon=':material/warning:')
+        st.dataframe(pd.DataFrame(guide['rows']), hide_index=True, width='stretch', height=min(560, 36 * (len(guide['rows']) + 1) + 4), column_config={'Column': st.column_config.TextColumn(width=130), 'Probably means': st.column_config.TextColumn(width='large'), 'How sure': st.column_config.TextColumn(width=85)})
+        if guide['left_out']: st.caption(f"The last {guide['left_out']:,} columns are not listed.")
+    if not ask_here:
+        if guide:
+            with st.expander('What do the columns mean?', icon=':material/auto_awesome:'): show()
+        return
+    with st.container(border=True, key='use_case_columns'):
+        left, right = st.columns([3, 1.4], vertical_alignment='center')
+        left.markdown('**What do the columns mean?**')
+        if guide: show(); return
+        left.caption('Optional. The AI explains every column in plain words.')
+        if right.button('Explain my columns', key='explain_columns', icon=':material/auto_awesome:', width='stretch'):
+            with st.spinner('FinSight is reading the column names…'): result = describe(wf)
+            if 'notice' in result: st.info(result['notice'])
+            else: st.rerun()
+
+
 # --- asking -----------------------------------------------------------------------------------
 def request(wf, step, question, shown=None, chat=True):
     """Ask the agent after an explicit user action; keep the conversation and any real proposal."""

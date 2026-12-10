@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 import plotly.express as px
 from src import ui
+from src.agent_ui import column_guide
 from src.eda import findings, numeric_columns, correlations, one_variable, two_variables, style, COLORS, chart_columns, compare_outcome
 from src.preprocessing import is_year
 
@@ -25,6 +26,7 @@ def render():
     frame = wf.analysis_df
     frame = frame[chart_columns(frame,wf.column_types)]
     ui.header('What is in this data?', 'Get to know your data, then continue.', 3)
+    column_guide(wf)
     st.caption('A first look at your data. It does not say yet how well a model will predict.')
     if frame.empty or not len(frame.columns):
         st.info('No descriptive columns remain. Review the types in Upload.')
