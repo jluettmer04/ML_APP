@@ -4,7 +4,7 @@ import json
 from datetime import datetime,timezone
 import numpy as np
 from sklearn.base import clone
-from sklearn.metrics import roc_auc_score,confusion_matrix,precision_score,recall_score,root_mean_squared_error,mean_absolute_error,r2_score,balanced_accuracy_score,accuracy_score,f1_score,roc_curve,precision_recall_curve,average_precision_score
+from sklearn.metrics import roc_auc_score,confusion_matrix,precision_score,recall_score,root_mean_squared_error,mean_absolute_error,r2_score,balanced_accuracy_score,accuracy_score,f1_score,roc_curve,precision_recall_curve,average_precision_score,log_loss,brier_score_loss
 
 
 def split_key(wf):
@@ -52,6 +52,47 @@ def held_up(cv_mean,test_value,metric):
     return 'The model did about as well on new data as during training. That is a good sign, not a guarantee.'
 
 
+def all_measures(result):
+    """Every test measure as (name, value, what it means), in plain words."""
+    def share(v):return 'not defined' if v is None else f'{v:.1%}'
+    def plain(v):return 'not defined' if v is None else f'{v:,.0f}' if abs(v)>=1000 else f'{v:,.3f}'
+    if result.get('metric')=='ROC AUC':
+        m=result['chosen_cutoff'];(tn,fp),(fn,tp)=m['confusion_matrix'];spec=tn/(tn+fp) if tn+fp else None
+        rows=[('ROC AUC',plain(result['auc']),'How well cases are ranked. 0.5 is guessing, 1 is perfect.'),
+              ('Accuracy',share(m['accuracy']),'Share of all records that were judged correctly.'),
+              ('Precision',share(m['precision']),'Of the flagged records, how many were really cases.'),
+              ('Recall (sensitivity)',share(m['recall']),'Of all real cases, how many were found.'),
+              ('Specificity',share(spec),'Of all other records, how many were rightly left alone.'),
+              ('F1 score',plain(m['f1']),'Balance between precision and recall. 1 is perfect.'),
+              ('Balanced accuracy',share((m['recall']+spec)/2 if spec is not None else None),'Average of recall and specificity. Fair when one outcome is rare.')]
+        if 'average_precision' in result:rows.append(('Average precision',plain(result['average_precision']),'Area under the precision-recall curve.'))
+        if 'log_loss' in result:rows+=[('Log loss',plain(result['log_loss']),'How wrong the stated chances are. Lower is better.'),('Brier score',plain(result['brier']),'Squared error of the stated chances. Lower is better.')]
+        return rows
+    if result.get('metric')=='RMSE':
+        rows=[('MAE',plain(result['mae']),'Average size of an error, in the unit of the outcome.'),
+              ('RMSE',plain(result['rmse']),'Typical error. Large misses count more.')]
+        if 'mse' in result:
+            rows.append(('MSE',plain(result['mse']),'Average squared error. RMSE is its square root.'))
+            if result.get('mape') is not None:rows.append(('MAPE',share(result['mape']),'Average error as a share of the true value.'))
+        rows.append(('R²',plain(result['r2']),'Share of the differences explained. 1 is perfect, 0 is like guessing.'))
+        if 'guess_rmse' in result:rows.append(('RMSE of a guess',plain(result['guess_rmse']),'RMSE when always guessing the average. The model should be lower.'))
+        return rows
+    if result.get('metric')=='Balanced accuracy':
+        return [('Balanced accuracy',share(result['balanced_accuracy']),'Average recall over all categories.'),
+                ('Accuracy',share(result['accuracy']),'Share of all records that were judged correctly.'),
+                ('F1 score (average)',plain(result['f1']),'Average F1 over all categories.')]
+    return []
+
+
+def class_measures(result):
+    """Precision, recall and F1 for each category of a multi-class result."""
+    matrix=np.array(result['confusion_matrix'],dtype=float);rows=[]
+    for i,name in enumerate(result['class_tokens']):
+        hit=matrix[i,i];p=hit/matrix[:,i].sum() if matrix[:,i].sum() else 0.;r=hit/matrix[i].sum() if matrix[i].sum() else 0.
+        rows.append({'Category':name,'Records':int(matrix[i].sum()),'Precision':p,'Recall':r,'F1 score':2*p*r/(p+r) if p+r else 0.})
+    return rows
+
+
 def final_test(wf):
     from src.training import training_data
     if wf.test_result is not None:return wf.test_result
@@ -78,10 +119,13 @@ def final_test(wf):
             auc=float(roc_auc_score(testy,prob)) if len(np.unique(testy))==2 else None
             result.update(auc=auc,chosen_cutoff=binary_metrics(testy,prob,wf.cutoff),reference_cutoff=binary_metrics(testy,prob,.5),score=auc)
             if auc is not None:result.update(curves=curve_points(testy,prob),average_precision=float(average_precision_score(testy,prob)))
+            result.update(log_loss=float(log_loss(testy,prob,labels=[0,1])),brier=float(brier_score_loss(testy,prob)))
             if auc is None:result['notice']='Only one outcome class is present in test; AUC is undefined.'
         elif metric=='RMSE':
             predicted=fitted.predict(testX);testy=actual.to_numpy(dtype=float)
             result.update(rmse=float(root_mean_squared_error(testy,predicted)),mae=float(mean_absolute_error(testy,predicted)),r2=float(r2_score(testy,predicted)) if len(testy)>1 else None)
+            guess=np.full(len(testy),float(np.mean(y)))
+            result.update(mse=float(np.mean((testy-predicted)**2)),mape=float(np.mean(np.abs((testy-predicted)/testy))) if (np.abs(testy)>1e-9).all() else None,guess_rmse=float(root_mean_squared_error(testy,guess)),guess_mae=float(mean_absolute_error(testy,guess)))
             keep=np.unique(np.linspace(0,len(testy)-1,min(1000,len(testy))).astype(int))
             result['points']={'actual':testy[keep].tolist(),'predicted':np.asarray(predicted,dtype=float)[keep].tolist()}
             result['score']=result['rmse']

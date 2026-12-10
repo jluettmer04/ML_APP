@@ -41,6 +41,9 @@ def render():
         with (left if i % 2 == 0 else right).container(border=True):
             st.markdown(f'**{name}**')
             for line in lines: st.markdown(text(line))
+    if f.get('measures'):
+        st.subheader('All measures on the test records')
+        st.dataframe(pd.DataFrame(f['measures'], columns=['Measure', 'Result', 'What it means']), hide_index=True, width='stretch', height=36 * (len(f['measures']) + 1) + 4, column_config={'Measure': st.column_config.TextColumn(width=125), 'Result': st.column_config.TextColumn(width=85), 'What it means': st.column_config.TextColumn(width='large')})
     if f['factors']:
         data = pd.DataFrame(f['factors'])[::-1]
         st.subheader('What matters most')

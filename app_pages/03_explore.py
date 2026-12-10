@@ -1,3 +1,4 @@
+import pandas as pd
 import streamlit as st
 import plotly.express as px
 from src import ui
@@ -37,7 +38,7 @@ def render():
     with st.container(border=True, key='findings_card'):
         st.markdown('**Key findings**')
         st.markdown('\n'.join('- ' + finding for finding in findings(frame,wf.column_types)))
-    a,b,c,d = st.tabs(['One variable', 'Two variables', 'Compare by outcome', 'Correlations'])
+    a,b,c,d,e = st.tabs(['One variable', 'Two variables', 'Compare by outcome', 'Correlations', 'Statistics'])
     with a:
         col = select('Variable', 'one', list(frame.columns))
         st.plotly_chart(one_variable(frame, col), width='stretch', key='one_chart')
@@ -74,9 +75,17 @@ def render():
             flagged = [(x,y,r) for x,y,r in pairs if abs(r) > .8]
             if flagged:
                 st.warning(f'{len(flagged):,} pairs have absolute correlation above 0.8. Similar inputs can make regression coefficients unstable; consider retaining one of each related pair. This is association, not causation.')
-                import pandas as pd
                 st.dataframe(pd.DataFrame(flagged,columns=['First column','Second column','Correlation']),hide_index=True,height=200)
             else: st.caption('No numeric pairs have absolute correlation above 0.8.')
+    with e:
+        numbers=numeric_columns(frame);groups=[col for col in frame if col not in numbers]
+        if numbers:
+            st.markdown('**Numbers**')
+            stats=frame[numbers].astype(float).describe().T
+            st.dataframe(pd.DataFrame({'Column':stats.index,'Filled':stats['count'].astype(int),'Mean':stats['mean'],'Std. deviation':stats['std'],'Minimum':stats['min'],'25%':stats['25%'],'Median':stats['50%'],'75%':stats['75%'],'Maximum':stats['max']}),hide_index=True,width='stretch',column_config={n:st.column_config.NumberColumn(format='%.2f') for n in ('Mean','Std. deviation','Minimum','25%','Median','75%','Maximum')})
+        if groups:
+            st.markdown('**Categories**')
+            st.dataframe(pd.DataFrame([{'Column':col,'Filled':int(frame[col].notna().sum()),'Different values':int(frame[col].nunique()),'Most common':str(frame[col].mode().iloc[0]) if frame[col].notna().any() else '','Share':float(frame[col].value_counts(normalize=True).iloc[0]) if frame[col].notna().any() else 0.} for col in groups]),hide_index=True,width='stretch',column_config={'Share':st.column_config.NumberColumn(format='percent')})
     if ui.next_button('explore'):
         wf.complete('explore'); st.switch_page(st.session_state.pages['define'])
 render()

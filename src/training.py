@@ -5,7 +5,7 @@ from sklearn.base import clone
 from sklearn.model_selection import GridSearchCV,StratifiedKFold,KFold,TimeSeriesSplit,train_test_split,ParameterGrid,cross_val_predict
 from sklearn.inspection import permutation_importance
 from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import silhouette_score,make_scorer,precision_score,recall_score,f1_score
 from src.models import registry,model_pipeline
 from src.state import RANDOM_STATE
 
@@ -42,6 +42,31 @@ def over_time(wf):
     return bool(wf.split_indices) and wf.split_indices.get('strategy')=='Date' and wf.problem['task']=='Regression'
 
 
+# Every model gets all of these in the same five checks. The first one is used for tuning.
+MEASURES={
+    'ROC AUC':{'ROC AUC':'roc_auc','Accuracy':'accuracy','Precision':make_scorer(precision_score,zero_division=0),'Recall':make_scorer(recall_score,zero_division=0),'F1 score':make_scorer(f1_score,zero_division=0),'Log loss':'neg_log_loss'},
+    'Balanced accuracy':{'Balanced accuracy':'balanced_accuracy','Accuracy':'accuracy','F1 score':'f1_macro'},
+    'RMSE':{'RMSE':'neg_root_mean_squared_error','MAE':'neg_mean_absolute_error','MSE':'neg_mean_squared_error','R²':'r2'},
+}
+LOWER={'RMSE','MAE','MSE','Log loss'}
+
+
+def available_measures(wf):
+    good=[r for r in wf.trained_results.values() if r['status']=='ok' and 'mean' in r]
+    if not good:return []
+    return [m for m in MEASURES.get(good[0]['metric'],{}) if m==good[0]['metric'] or all(m in r.get('scores',{}) for r in good)]
+
+
+def score_of(record,measure=None):
+    if measure is None or measure==record['metric']:return record['mean'],record['se']
+    value=record['scores'][measure];return value['mean'],value['se']
+
+
+def chosen_measure(wf):
+    options=available_measures(wf);value=wf.train_settings.get('measure')
+    return value if value in options else (options[0] if options else None)
+
+
 def scoring_for(metric):
     return {'ROC AUC':'roc_auc','Balanced accuracy':'balanced_accuracy','RMSE':'neg_root_mean_squared_error'}[metric]
 
@@ -69,13 +94,21 @@ def train_models(wf,keys,progress=lambda *args:None):
         spec=models[key];progress(f'Training {spec.label}',i,len(selected))
         try:
             if len(ParameterGrid(spec.grid))>8:raise ValueError('The model grid exceeds eight candidates.')
-            search=GridSearchCV(model_pipeline(wf.preprocessing,spec.estimator),spec.grid,scoring=scoring_for(metric),cv=folds,n_jobs=1,refit=True,error_score='raise')
+            search=GridSearchCV(model_pipeline(wf.preprocessing,spec.estimator),spec.grid,scoring=MEASURES[metric],cv=folds,n_jobs=1,refit=metric,error_score='raise')
             search.fit(sampleX,sampley)
             index=search.best_index_
-            scores=np.array([search.cv_results_[f'split{fold}_test_score'][index] for fold in range(5)],dtype=float)
+            found=search.cv_results_
+            def folds_of(name,i):return np.array([found[f'split{fold}_test_{name}'][i] for fold in range(5)],dtype=float)
+            scores=folds_of(metric,index);others={};steps=[]
+            for name in MEASURES[metric]:
+                values=folds_of(name,index)*(-1 if name in LOWER else 1)
+                if np.isfinite(values).all():others[name]={'mean':float(values.mean()),'se':float(values.std(ddof=1)/np.sqrt(5))}
+            for i,params in enumerate(found['params']):
+                values=folds_of(metric,i)*(-1 if metric in LOWER else 1)
+                steps.append({'params':params,'mean':float(values.mean()),'se':float(values.std(ddof=1)/np.sqrt(5)),'best':i==index})
             if not np.isfinite(scores).all():raise ValueError('Cross-validation returned an undefined score.')
             mean=float(scores.mean());se=float(scores.std(ddof=1)/np.sqrt(5))
-            wf.trained_results[key]={'status':'ok','label':spec.label,'metric':metric,'mean':-mean if metric=='RMSE' else mean,'se':se,'fold_scores':(-scores if metric=='RMSE' else scores).tolist(),'params':search.best_params_,'simplicity':spec.simplicity,'pipeline':search.best_estimator_,'tuning_rows':len(sampleX),'training_rows':len(X),'classes':classes,'combinations':len(ParameterGrid(spec.grid))}
+            wf.trained_results[key]={'status':'ok','label':spec.label,'metric':metric,'mean':-mean if metric=='RMSE' else mean,'se':se,'fold_scores':(-scores if metric=='RMSE' else scores).tolist(),'params':search.best_params_,'scores':others,'tuning':steps,'simplicity':spec.simplicity,'pipeline':search.best_estimator_,'tuning_rows':len(sampleX),'training_rows':len(X),'classes':classes,'combinations':len(ParameterGrid(spec.grid))}
         except Exception as exc:
             wf.trained_results[key]={'status':'failed','label':spec.label,'reason':'This model could not complete five-fold validation. Check class counts, input types or model suitability.','error_type':type(exc).__name__}
         progress(f'Finished {spec.label}',i+1,len(selected))
@@ -87,15 +120,16 @@ def leaderboard(wf):
     return pd.DataFrame([{'Key':key,'Model':r['label'],'Status':r['status'],'CV mean':r.get('mean'),'Standard error':r.get('se'),'Metric':r.get('metric'),'Tuning rows':r.get('tuning_rows')} for key,r in wf.trained_results.items()])
 
 
-def recommend(wf):
+def recommend(wf,measure=None):
     good={k:r for k,r in wf.trained_results.items() if r['status']=='ok'}
     if not good:raise ValueError('Train at least one model successfully.')
     if wf.problem['task']=='Clustering':return max(good,key=lambda k:good[k]['silhouette'])
-    lower=next(iter(good.values()))['metric']=='RMSE'
-    best=min(good,key=lambda k:good[k]['mean']) if lower else max(good,key=lambda k:good[k]['mean'])
-    value=good[best]['mean'];margin=good[best]['se']
-    eligible=[k for k,r in good.items() if r['mean']<=value+margin+1e-12] if lower else [k for k,r in good.items() if r['mean']>=value-margin-1e-12]
-    return min(eligible,key=lambda k:(good[k]['simplicity'],good[k]['mean'] if lower else -good[k]['mean']))
+    measure=measure or chosen_measure(wf) or next(iter(good.values()))['metric'];lower=measure in LOWER
+    scored={k:score_of(r,measure) for k,r in good.items()}
+    best=min(scored,key=lambda k:scored[k][0]) if lower else max(scored,key=lambda k:scored[k][0])
+    value,margin=scored[best]
+    eligible=[k for k,s in scored.items() if s[0]<=value+margin+1e-12] if lower else [k for k,s in scored.items() if s[0]>=value-margin-1e-12]
+    return min(eligible,key=lambda k:(good[k]['simplicity'],scored[k][0] if lower else -scored[k][0]))
 
 
 def too_good(wf,key):
@@ -106,13 +140,20 @@ def too_good(wf,key):
     return record['mean']>=.99
 
 
-def scoreboard(wf,best=None):
+def scoreboard(wf,best=None,measure=None):
     """Successful models, best first, in words a reader understands."""
     good=[(k,r) for k,r in wf.trained_results.items() if r['status']=='ok' and 'mean' in r]
     if not good:return pd.DataFrame()
-    lower=good[0][1]['metric']=='RMSE';name='Typical error (RMSE)' if lower else good[0][1]['metric']
-    good.sort(key=lambda item:item[1]['mean'] if lower else -item[1]['mean'])
-    return pd.DataFrame([{'Model':('★ ' if k==best else '')+r['label'],name:r['mean'],'Uncertainty (±)':r['se']} for k,r in good])
+    measure=measure or good[0][1]['metric'];lower=measure in LOWER;name='Typical error (RMSE)' if measure=='RMSE' else measure
+    good.sort(key=lambda item:score_of(item[1],measure)[0]*(1 if lower else -1))
+    return pd.DataFrame([{'Model':('★ ' if k==best else '')+r['label'],name:score_of(r,measure)[0],'Uncertainty (±)':score_of(r,measure)[1]} for k,r in good])
+
+
+def measures_table(wf,best=None,measure=None):
+    """One row per model with every measure, best first."""
+    order=scoreboard(wf,best,measure).get('Model',[]);options=available_measures(wf)
+    rows={('★ ' if k==best else '')+r['label']:{m:score_of(r,m)[0] for m in options} for k,r in wf.trained_results.items() if r['status']=='ok' and 'mean' in r}
+    return pd.DataFrame([{'Model':m,**rows[m]} for m in order])
 
 
 def importance(wf,key):

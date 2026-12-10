@@ -65,7 +65,7 @@ The sidebar groups these steps into **Data, Model, Decide and Report**. Each ste
 
 ## Models and analytical safeguards
 
-Classification offers a baseline, logistic regression, pruned CART, random forest and gradient boosting. Regression offers a baseline, linear, ridge, lasso, CART and random forest. Every candidate includes the prepared preprocessing pipeline: training-median imputation and scaling for numbers, and most-frequent imputation plus one-hot encoding for categories. Nullable pandas values and unseen categories are supported.
+Classification offers a baseline, logistic regression, pruned CART, K-nearest neighbors, random forest and gradient boosting. Regression offers a baseline, linear, ridge, lasso, CART, K-nearest neighbors and random forest. Every candidate includes the prepared preprocessing pipeline: training-median imputation and scaling for numbers, and most-frequent imputation plus one-hot encoding for categories. Nullable pandas values and unseen categories are supported.
 
 Search uses five training-only CV folds and at most eight settings per model. Above 10,000 training rows, tuning uses a reproducible sample. Binary outcomes use ROC AUC, multiple classes use balanced accuracy, and regression uses RMSE. Pruning candidates come from each fold's training-data pruning path; Lasso penalties scale with that fold's target. Preprocessing is fitted inside each fold. Failed models do not stop the remaining searches.
 
