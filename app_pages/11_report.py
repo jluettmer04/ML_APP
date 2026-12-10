@@ -16,7 +16,7 @@ def finish(): wf.complete('report')
 def render():
     if not wf.is_unlocked('report'): ui.placeholder('report'); return
     f = facts(wf)
-    ui.header(title(f), 'Your analysis on one page.', 11)
+    ui.header(title(f), 'Read your results and download the report.', 11)
     with st.container(border=True, key='insight'):
         st.markdown('**The answer**')
         for line in headline(f): st.markdown(text(line))
@@ -46,7 +46,7 @@ def render():
     if f['factors']:
         data = pd.DataFrame(f['factors'])[::-1]
         st.subheader('What matters most')
-        fig = style(px.bar(data, x='Importance', y='Column', orientation='h', color_discrete_sequence=COLORS)); fig.update_layout(height=80 + 32 * len(data), margin=dict(l=10, r=10, t=10, b=10)); fig.update_yaxes(title=None); fig.update_xaxes(title='How much worse the model gets without it')
+        fig = style(px.bar(data, x='Importance', y='Column', orientation='h', color_discrete_sequence=COLORS)); fig.update_layout(height=80 + 32 * len(data), margin=dict(l=20, r=30, t=20, b=20)); fig.update_yaxes(title=None); fig.update_xaxes(title='How much worse the model gets without it')
         st.plotly_chart(fig, width='stretch', key='report_factors', config={'displayModeBar': False})
     if f['kind'] == 'clustering':
         st.subheader('The groups'); st.dataframe(pd.DataFrame(f['groups']), hide_index=True, width='stretch')

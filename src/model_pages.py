@@ -27,14 +27,14 @@ def score_chart(wf,best):
     import plotly.graph_objects as go
     table=scoreboard(wf)[::-1];name=table.columns[1];label=wf.trained_results[best]['label']
     fig=go.Figure(go.Bar(x=table[name],y=table.Model,orientation='h',error_x=dict(type='data',array=table['Uncertainty (±)'],color=COLORS[1],thickness=1.5,width=4),marker_color=[COLORS[0] if m==label else '#B8C4D0' for m in table.Model],hovertemplate='%{y}: %{x:,.3f}<extra></extra>'))
-    style(fig).update_layout(height=90+36*len(table),margin=dict(l=10,r=10,t=10,b=10));fig.update_xaxes(title=name+(' · lower is better' if 'RMSE' in name else ' · higher is better'))
+    style(fig).update_layout(height=90+36*len(table),margin=dict(l=20,r=30,t=20,b=20));fig.update_xaxes(title=name+(' · lower is better' if 'RMSE' in name else ' · higher is better'))
     st.plotly_chart(fig,width='stretch',key='model_cv_chart',config={'displayModeBar':False})
 
 
 def factor_chart(factors):
     data=pd.DataFrame(factors)[::-1]
     fig=style(px.bar(data,x='Importance',y='Column',orientation='h',color_discrete_sequence=COLORS))
-    fig.update_layout(height=80+30*len(data),margin=dict(l=10,r=10,t=10,b=10));fig.update_yaxes(title=None);fig.update_xaxes(title='Importance')
+    fig.update_layout(height=80+30*len(data),margin=dict(l=20,r=30,t=20,b=20));fig.update_yaxes(title=None);fig.update_xaxes(title='Importance')
     st.plotly_chart(fig,width='stretch',key='compare_factors',config={'displayModeBar':False})
 
 
@@ -50,7 +50,7 @@ def regression_result(wf,result):
     fig=go.Figure()
     fig.add_scatter(x=[low,high],y=[low,high],mode='lines',name='Perfect prediction',line=dict(color='#94A3B8',dash='dash',width=1.5),hoverinfo='skip')
     fig.add_scatter(x=points['actual'],y=points['predicted'],mode='markers',name='Test records',marker=dict(size=8,color=COLORS[0],opacity=.65,line=dict(color='white',width=1)),hovertemplate='Actual: %{x:,.2f}<br>Predicted: %{y:,.2f}<extra></extra>')
-    style(fig).update_layout(height=400,margin=dict(l=10,r=10,t=10,b=10),legend=dict(orientation='h',yanchor='bottom',y=1.02,x=0))
+    style(fig).update_layout(height=400,margin=dict(l=20,r=30,t=20,b=20),legend=dict(orientation='h',yanchor='bottom',y=1.02,x=0))
     fig.update_xaxes(title='Actual '+target);fig.update_yaxes(title='Predicted '+target)
     st.markdown('**Predicted and actual values**');st.plotly_chart(fig,width='stretch',key='test_points',config={'displayModeBar':False})
     st.caption('Each dot is one test record. The closer to the dashed line, the better the prediction.')
@@ -68,7 +68,7 @@ def run_with_progress(wf,keys):
 def render_train():
     wf=st.session_state.wf
     if not wf.is_unlocked('train'):ui.placeholder('train');return
-    ui.header('Which models learn useful patterns?','FinSight trains several models and checks each one five times. The final test stays locked.',6)
+    ui.header('Which models learn useful patterns?','Start the training. FinSight tests several models for you.' if not wf.is_complete('train') else 'Look at the scores, then continue.',6)
     cluster=wf.problem['task']=='Clustering';frozen=test_was_used(wf)
     if frozen:st.info('Final test has been revealed. Training and model selection are now locked for this held-out sample.')
     if cluster:
@@ -111,7 +111,7 @@ def cluster_charts(wf):
 def render_compare():
     wf=st.session_state.wf
     if not wf.is_unlocked('compare'):ui.placeholder('compare');return
-    ui.header('Which model should we use?','FinSight recommends one. You decide.',7)
+    ui.header('Which model should we use?','Check the recommendation, then confirm a model.',7)
     good=[k for k,r in wf.trained_results.items() if r['status']=='ok']
     if not good:st.info('Return to Train & tune and complete a model.');return
     cluster=wf.problem['task']=='Clustering';frozen=test_was_used(wf)
@@ -155,7 +155,7 @@ def render_compare():
 def render_cutoff():
     wf=st.session_state.wf
     if not wf.is_unlocked('cutoff'):ui.placeholder('cutoff');return
-    ui.header('When should a case be flagged?','Say what mistakes cost you. FinSight finds the cheapest cutoff, and the test stays locked.',8)
+    ui.header('When should a case be flagged?','Say what mistakes cost you, then use the cheapest cutoff.',8)
     _,_,_,metric=training_data(wf);binary=metric=='ROC AUC';frozen=test_was_used(wf)
     if not binary:
         st.info('Groups need no cutoff and no final test, so you can go straight on.' if wf.problem['task']=='Clustering' else 'A cutoff is only needed for yes or no outcomes, so you can go straight to the final test.')
@@ -218,20 +218,18 @@ def test_curves(result):
         for name,rule,symbol,color in rules:
             spot=place(rule)
             if spot:fig.add_scatter(x=[spot[0]],y=[spot[1]],mode='markers',name=name,marker=dict(size=12,symbol=symbol,color=color,line=dict(color='white',width=2)),hovertemplate=f'{name}<br>{x}: %{{x:.1%}}<br>{y}: %{{y:.1%}}<extra></extra>')
-        style(fig).update_layout(height=380,margin=dict(l=10,r=10,t=10,b=10),legend=dict(orientation='h',yanchor='bottom',y=1.02,x=0))
+        style(fig).update_layout(height=380,margin=dict(l=20,r=30,t=20,b=20),legend=dict(orientation='h',yanchor='bottom',y=1.02,x=0))
         fig.update_xaxes(title=x,range=[-.02,1.02],tickformat='.0%');fig.update_yaxes(title=y,range=[-.02,1.04],tickformat='.0%')
         return fig
     def on_roc(rule):
         (tn,fp),(fn,tp)=rule['confusion_matrix'];return fp/(fp+tn),rule['recall']
     def on_pr(rule):
         (tn,fp),(fn,tp)=rule['confusion_matrix'];return (rule['recall'],rule['precision']) if tp+fp else None
-    left,right=st.columns(2)
+    left,right=st.tabs(['ROC curve','Precision-recall curve'])
     with left:
-        st.markdown('**ROC curve**')
         st.plotly_chart(chart(result['curves']['roc'],[0,1],'False alarms among all other cases','Cases found (recall)',on_roc),width='stretch',key='test_roc',config={'displayModeBar':False})
         st.caption(f"The closer to the top left, the better. The area under this curve is the AUC: {result['auc']:.3f}. Guessing scores 0.5.")
     with right:
-        st.markdown('**Precision-recall curve**')
         st.plotly_chart(chart(result['curves']['pr'],[rate,rate],'Cases found (recall)','Flagged cases that are right (precision)',on_pr),width='stretch',key='test_pr',config={'displayModeBar':False})
         st.caption(f"The closer to the top right, the better. Flagging at random would be right {rate:.1%} of the time, which is how common these cases are.")
 
@@ -247,7 +245,7 @@ def accuracy_note(result,costs):
 def render_final_test():
     wf=st.session_state.wf
     if not wf.is_unlocked('test'):ui.placeholder('test');return
-    ui.header('How good is the model on new data?','One fair check on records the model has never seen.',9)
+    ui.header('How good is the model on new data?','Run the test once. It uses records the model has never seen.' if wf.test_result is None else 'Read the result, then continue to predictions.',9)
     if wf.problem['task']=='Clustering':
         st.info('Groups have no right or wrong answer, so there is no final test.')
         if st.button('Continue',type='primary'):

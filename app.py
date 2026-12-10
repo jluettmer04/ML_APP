@@ -4,8 +4,9 @@ BASE_DIR=Path(__file__).resolve().parent
 from src.state import WorkflowState
 from src.workflow import STEPS
 from src import ui
+from src.agent_ui import agent_open, panel
 
-st.set_page_config(page_title="FinSight | Financial analysis", page_icon=":material/account_balance:", layout="wide")
+st.set_page_config(page_title="FinSight | Financial analysis", page_icon=":material/account_balance:", layout="wide", initial_sidebar_state=270)
 if "wf" not in st.session_state:
     st.session_state.wf = WorkflowState()
 ui.theme()
@@ -18,6 +19,12 @@ for step, filename in zip(STEPS, filenames):
     groups.setdefault(step.group, []).append(page)
 st.session_state.pages = pages
 selected = st.navigation(groups, position="hidden")
-selected.run()
+if agent_open(selected.url_path):
+    # The task is on the left, the assistant always stays on the right.
+    page_area, agent_area = st.columns([2.5, 1], gap="medium")
+    with page_area: selected.run()
+    with agent_area: panel(selected.url_path)
+else:
+    selected.run()
 ui.sidebar(pages, selected.url_path)
 ui.pending_changes()

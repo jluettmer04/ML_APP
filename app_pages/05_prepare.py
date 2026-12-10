@@ -23,7 +23,7 @@ def split_changed(field,key):
 def render():
     if not wf.is_unlocked('prepare'):
         ui.placeholder('prepare');return
-    ui.header('Prepare a fair test of your idea','Choose the inputs, reserve a test sample, and review how the model will handle each column.',5)
+    ui.header('What may the model learn from?','Check which columns the model may use, then create the training split.' if wf.split_indices is None else 'Check the result, then confirm.',5)
     if wf.split_indices is not None:
         st.caption('All rows are available for exploratory clustering; no supervised test sample is reserved.' if wf.problem['task']=='Clustering' else 'Training rows only throughout FinSight. Test rows are locked until Final test; source previews and earlier charts also use training rows.')
     if wf.is_complete('prepare'):

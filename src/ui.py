@@ -17,26 +17,53 @@ def theme():
     surface = st.get_option("theme.secondaryBackgroundColor")
     border = st.get_option("theme.borderColor")
     st.html("""<style>
-    .stMainBlockContainer {padding-top: 4.2rem; max-width: 1180px;}
+    .stMainBlockContainer {padding: 4.2rem 2.5rem 3rem; max-width: 1500px;}
+    .stMainBlockContainer h1 {font-size: 2.1rem; padding: 0 0 .6rem;}
+    .stMainBlockContainer h2, .stMainBlockContainer h3 {font-size: 1.25rem; padding-top: .75rem;}
     [data-testid="stMetric"] {background: SURFACE; border: 1px solid BORDER; border-radius: 12px; padding: .65rem 1rem;}
-    [data-testid="stMetricValue"] {font-size: 1.8rem;}
-    .st-key-state_card, .st-key-file_bar, .st-key-insight, [class*="st-key-use_case_"], [class*="st-key-workflow_card_"] {background: SURFACE; border-radius: 12px; box-shadow: 0 2px 8px rgba(11,31,58,.035);}
-    .st-key-insight {border-left: 3px solid PRIMARY;}
+    [data-testid="stMetricValue"] {font-size: 1.6rem;}
+    [data-testid="stMetricLabel"] p {white-space: normal;}
+    [data-testid="stPlotlyChart"] {background: SURFACE; border: 1px solid BORDER; border-radius: 12px; overflow: hidden;}
+    [data-testid="stExpander"] details {background: SURFACE;}
+    .stMainBlockContainer button[kind="primary"], .stMainBlockContainer button[kind="primaryFormSubmit"] {padding: .6rem 1.4rem; font-weight: 600;}
+    .st-key-state_card, .st-key-file_bar, .st-key-insight, .st-key-result_card, .st-key-findings_card, .st-key-agent_proposal, [class*="st-key-use_case_"], [class*="st-key-workflow_card_"], [class*="st-key-check_card_"] {background: SURFACE; border-radius: 12px; box-shadow: 0 2px 8px rgba(11,31,58,.05);}
+    .st-key-insight, .st-key-agent_proposal, .st-key-result_card {border-left: 4px solid PRIMARY;}
+    .st-key-result_card {padding: 1.5rem;}
+    .st-key-result_card h3 {font-size: 1.35rem; padding: 0;}
+    [class*="st-key-check_card_"] {border-left: 4px solid #B7791F;}
+    /* The one dark element on the page: what to do now. */
+    .st-key-task {background: #0B1F3A; border-radius: 12px; padding: .9rem 1.2rem; margin-bottom: .5rem;}
+    .st-key-task p {color: #FFFFFF; font-size: 1.05rem; line-height: 1.4;}
     .st-key-home_hero h1 {font-size: 2.5rem;}
     .st-key-use_cases, .st-key-workflow_cards {margin-top: .5rem;}
     .st-key-workflow_cards h3 {font-size: 1.1rem; padding-top: 0;}
     .st-key-workflow_cards ul {padding-left: 1.2rem;}
-    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap: .15rem;}
-    [data-testid="stSidebar"] h2 {font-size: 1.35rem; padding-top: 0;}
-    [data-testid="stSidebar"] h3 {font-size: .72rem; text-transform: uppercase; letter-spacing: .12em; margin: .35rem 0 0; padding: .35rem 0;}
-    [data-testid="stSidebar"] hr {margin: .5rem 0;}
-    [data-testid="stSidebarUserContent"] {padding-top: 1.2rem; padding-bottom: 1rem;}
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {font-size: .85rem;}
-    .st-key-agent_panel, .st-key-agent_proposal {background: SURFACE; border-radius: 12px; box-shadow: 0 2px 8px rgba(11,31,58,.035);}
-    .st-key-agent_proposal {border-left: 3px solid PRIMARY;}
-    .st-key-agent_ideas {gap: .5rem; align-items: center;}
-    .st-key-agent_ideas button[kind="tertiary"] {border: 1px solid BORDER; border-radius: 999px; padding: .3rem .9rem; background: SURFACE;}
-    .st-key-agent_ideas button[kind="tertiary"]:hover {border-color: PRIMARY; color: PRIMARY;}
+    [data-testid="stSidebarUserContent"] {padding-top: 0; padding-bottom: 1.5rem;}
+    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap: 0;}
+    [data-testid="stSidebar"] h2 {font-size: 1.4rem; padding: 0;}
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {font-size: .9rem;}
+    [data-testid="stSidebar"] [data-testid="stPageLink"] a {padding: .32rem .6rem; border-radius: 8px;}
+    [data-testid="stSidebar"] [data-testid="stPageLink"] a[disabled] *, [data-testid="stSidebar"] [data-testid="stPageLink"] a[aria-disabled="true"] * {color: #8FA3B8 !important;}
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"], [data-testid="stSidebar"] [data-testid="stCaptionContainer"], [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {margin-bottom: 0;}
+    .st-key-nav_brand {gap: .3rem !important;}
+    .st-key-nav_progress {margin: 1.1rem 0 0;}
+    .st-key-nav_progress p {color: #B8C7D6; margin-bottom: .4rem;}
+    .st-key-nav_home {margin-top: 1rem;}
+    [class*="st-key-nav_group_"] {margin-top: 1.1rem;}
+    [class*="st-key-nav_group_"] [data-testid="stCaptionContainer"] {margin: 0 0 .3rem .6rem;}
+    [class*="st-key-nav_group_"] [data-testid="stCaptionContainer"] p {font-size: .72rem !important; font-weight: 600; letter-spacing: .1em;}
+    .st-key-nav_dataset {margin-top: 1.4rem; padding: 1rem .6rem 0; border-top: 1px solid #28425C; gap: .35rem !important;}
+    /* The assistant has its own color, so it never competes with the task. */
+    .st-key-agent_panel {background: #DFEDEB; border: 1px solid #C2DCD8; border-radius: 12px; max-height: calc(100vh - 5.5rem); overflow-y: auto; gap: .75rem;}
+    @media (min-width: 641px) {[data-testid="stLayoutWrapper"]:has(> .st-key-agent_panel) {position: sticky; top: 4.2rem;}}
+    @media (max-width: 640px) {.stMainBlockContainer {padding: 4rem 1rem 2rem;} .st-key-agent_panel {max-height: none;}}
+    .st-key-agent_ideas {gap: .4rem;}
+    .st-key-agent_ideas button {justify-content: flex-start; text-align: left; border: 1px solid #C2DCD8; border-radius: 10px; padding: .45rem .8rem; background: SURFACE;}
+    .st-key-agent_ideas button:hover {border-color: PRIMARY; color: PRIMARY;}
+    .st-key-agent_ideas button > div {justify-content: flex-start;}
+    .st-key-agent_ideas button p {font-size: .9rem; text-align: left;}
+    .st-key-agent_panel [data-testid="stChatMessage"] {padding: .6rem; background: SURFACE; border-radius: 10px;}
+    .st-key-agent_panel [data-testid="stChatMessage"] p {font-size: .95rem;}
     .stAppDeployButton {display:none;}
     @media (max-width: 1000px) {
       .st-key-use_cases [data-testid="stHorizontalBlock"], .st-key-kpis [data-testid="stHorizontalBlock"], .st-key-workflow_cards [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}
@@ -47,10 +74,11 @@ def theme():
 
 
 def header(title, sentence, step=None):
-    st.caption("FINSIGHT / OVERVIEW" if step is None else f"DATA TO DECISION / STEP {step:02d} OF 11")
+    if step: st.caption(f"STEP {step} OF {len(STEPS)}")
     st.title(title)
-    if sentence:
-        st.write(sentence)
+    if sentence and step:
+        with st.container(key="task"): st.markdown(f"**Your task:** {sentence}")
+    elif sentence: st.write(sentence)
     from src.agent_ui import proposal_card
     proposal_card('home' if step is None else STEPS[step-1].key)
 
@@ -77,40 +105,43 @@ def metrics(items):
 def sidebar(pages, active):
     wf = st.session_state.wf
     with st.sidebar:
-        st.markdown("## :material/account_balance: FinSight")
-        st.caption("ML decision support for finance")
-        st.page_link(pages["home"], label="Home", icon=":material/home:")
-        st.progress(len(wf.completed) / len(STEPS), text=f"{len(wf.completed)} of 11 steps complete")
+        with st.container(key="nav_brand"):
+            st.markdown("## :material/account_balance: FinSight")
+            st.caption("ML decision support for finance")
+        with st.container(key="nav_progress"):
+            st.progress(len(wf.completed) / len(STEPS), text=f"{len(wf.completed)} of {len(STEPS)} steps complete")
+        with st.container(key="nav_home"): st.page_link(pages["home"], label="Home", icon=":material/home:")
         for group in ("Data", "Model", "Decide", "Report"):
-            st.caption(group.upper())
-            for i, step in enumerate(STEPS, start=1):
-                if step.group != group:
-                    continue
-                locked = not wf.is_unlocked(step.key)
-                icon = "check_circle" if wf.is_complete(step.key) else "lock" if locked else step.icon
-                st.page_link(pages[step.key], label=f"{i:02d}  {step.title}", icon=f":material/{icon}:",
-                             disabled=locked, help="Complete the previous step to unlock this page." if locked else None)
-        st.divider()
-        if wf.file_meta:
-            st.caption("CURRENT DATASET")
-            st.text(wf.file_meta["name"])
-            if wf.split_indices is not None:
-                st.caption(f"{len(wf.split_indices['train']):,} rows · Clustering (no test sample)" if wf.split_indices['strategy']=='Clustering' else f"{len(wf.split_indices['train']):,} training rows · Test rows locked")
-            else: st.caption(f"{wf.file_meta['rows']:,} rows × {wf.file_meta['columns']:,} columns · Confirmed")
-        elif wf.source:
-            st.caption("DATASET AWAITING CONFIRMATION")
-            st.text(wf.source["name"])
-        else:
-            st.caption("No dataset yet · Start with Upload")
-        st.caption("Educational decision-support tool. Not for automated credit decisions.")
+            with st.container(key=f"nav_group_{group}"):
+                st.caption(group.upper())
+                for i, step in enumerate(STEPS, start=1):
+                    if step.group != group:
+                        continue
+                    locked = not wf.is_unlocked(step.key)
+                    icon = "check_circle" if wf.is_complete(step.key) else "lock" if locked else step.icon
+                    st.page_link(pages[step.key], label=f"{i}  {step.title}", icon=f":material/{icon}:",
+                                 disabled=locked, help="Complete the previous step to unlock this page." if locked else None)
+        with st.container(key="nav_dataset"):
+            if wf.file_meta:
+                st.text(wf.file_meta["name"])
+                if wf.split_indices is not None:
+                    st.caption(f"{len(wf.split_indices['train']):,} rows, no test needed" if wf.split_indices['strategy']=='Clustering' else f"{len(wf.split_indices['train']):,} training rows, test rows locked")
+                else: st.caption(f"{wf.file_meta['rows']:,} rows, {wf.file_meta['columns']:,} columns")
+            elif wf.source:
+                st.text(wf.source["name"])
+                st.caption("Not confirmed yet")
+            else:
+                st.caption("No dataset yet")
+            st.caption("For learning only. Not for real credit decisions.")
 
 
 def placeholder(key):
     wf = st.session_state.wf
     step = BY_KEY[key]
     number = next(i for i, s in enumerate(STEPS, 1) if s.key == key)
-    header(step.title, step.description, number)
-    if not wf.is_unlocked(key):
+    locked = not wf.is_unlocked(key)
+    header(step.title, f'First finish {BY_KEY[wf.first_incomplete()].title}.' if locked else step.description, number)
+    if locked:
         previous = wf.first_incomplete()
         with st.container(border=True, key="state_card"):
             st.subheader(":material/lock: Complete the previous steps first")

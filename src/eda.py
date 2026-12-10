@@ -81,6 +81,7 @@ def findings(frame, schema=None):
         counts = frame[col].astype(str).where(frame[col].notna()).value_counts()
         result.append(f'In {col}, the most common populated value is {counts.index[0]} ({counts.iloc[0] / frame[col].notna().sum():.1%} of populated rows).')
     nums = [c for c in numeric_columns(frame) if not is_year(frame, c)] or numeric_columns(frame)
+    nums = [c for c in nums if frame[c].nunique() > 10] or nums
     years = [c for c in frame if is_year(frame, c)]
     if years: result.append(f'The records are ordered over time, from {int(frame[years[0]].min())} to {int(frame[years[0]].max())}.')
     if nums:
@@ -93,7 +94,7 @@ def findings(frame, schema=None):
 
 
 def style(fig):
-    fig.update_layout(template='plotly_white', colorway=COLORS, margin=dict(l=20,r=20,t=45,b=60), height=350, font=dict(family='Arial', color='#0B1F3A'), legend_title_text='')
+    fig.update_layout(template='plotly_white', colorway=COLORS, margin=dict(l=20,r=20,t=45,b=60), height=350, font=dict(family='Arial', color='#0B1F3A'), legend_title_text='', paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF')
     fig.update_xaxes(automargin=True); fig.update_yaxes(automargin=True)
     return fig
 

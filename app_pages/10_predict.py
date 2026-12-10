@@ -70,7 +70,7 @@ def driver_chart(rows, model):
     share = model['kind'] != 'regression'
     names = [f"{r['column']}: {say(r['value'])}" for r in rows][::-1]; values = [r['effect'] for r in rows][::-1]
     fig = go.Figure(go.Bar(x=values, y=names, orientation='h', marker_color=[COLORS[4] if v > 0 else COLORS[0] for v in values], text=[f'{v * 100:+.1f} points' if share else f'{v:+,.0f}' if abs(v) >= 100 else f'{v:+,.2f}' for v in values], textposition='auto', hoverinfo='skip'))
-    fig = style(fig); fig.update_layout(height=70 + 42 * len(rows), margin=dict(l=10, r=10, t=10, b=10)); fig.update_xaxes(visible=False); fig.add_vline(x=0, line_color='#94A3B8')
+    fig = style(fig); fig.update_layout(height=70 + 42 * len(rows), margin=dict(l=20, r=30, t=20, b=20)); fig.update_xaxes(visible=False); fig.add_vline(x=0, line_color='#94A3B8')
     st.plotly_chart(fig, width='stretch', key='case_drivers', config={'displayModeBar': False})
 
 
@@ -159,7 +159,7 @@ def many_cases(model):
 
 def render():
     if not wf.is_unlocked('predict'): ui.placeholder('predict'); return
-    ui.header('Predict new cases' if wf.problem['task'] != 'Clustering' else 'Assign new cases to a group', 'Enter one case or upload a whole list.', 10)
+    ui.header('Predict new cases' if wf.problem['task'] != 'Clustering' else 'Assign new cases to a group', 'Enter one case or upload a whole list, then predict.', 10)
     if (wf.test_result or {}).get('failed'): st.error('The final test could not be completed, so predictions are not available. Review the earlier steps.'); return
     try:
         fresh = not (isinstance(wf.predictions, dict) and wf.predictions.get('model') == wf.chosen_model)

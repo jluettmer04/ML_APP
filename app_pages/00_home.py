@@ -22,6 +22,6 @@ with st.container(key="use_cases"):
 st.subheader("Your analysis workflow")
 with st.container(key="workflow_cards"):
     for col, group, icon in zip(st.columns(4), ["Data", "Model", "Decide", "Report"], ["database", "model_training", "balance", "description"]):
-        with col.container(border=True, height=225, key=f"workflow_card_{group}"):
+        with col.container(border=True, height=190, key=f"workflow_card_{group}"):
             st.markdown(f"### :material/{icon}: {group}")
             st.markdown("\n".join(f"- {step.title}" for step in STEPS if step.group == group))
