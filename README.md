@@ -97,24 +97,9 @@ The notebook was read for reference and was not copied into the repository. See 
 
 ## Agent and Define problem
 
-Describe the decision in Define problem, then choose **Propose a problem**. The agent proposes classification, regression or clustering, a target and event where appropriate, and possible leakage with reasons. **Accept** copies the proposal into editable controls; only **Confirm problem and continue** completes the step. You can also fill in those controls entirely manually. **Change**, **Ask why**, and **Reject** keep the analyst in control. Every built page has a next-action/proposal card and **Ask FinSight** in the sidebar.
+Describe the business goal, review the agent's proposed task, target and event, then accept or change it before confirming. The page chat can calculate grouped statistics and explain the available model results. It uses the configured OpenAI key only after a user action; all built analysis steps also work manually. The default model is defined in `src/agent.py`, with an optional `OPENAI_MODEL` override in Streamlit secrets. Never commit credentials.
 
-Configure `OPENAI_API_KEY` and optionally `OPENAI_MODEL` through Streamlit secrets or Community Cloud's secrets settings. Do not commit credentials. The default model is defined once as `gpt-5.4-mini` in `src/agent.py`. The implementation follows the official [Responses function-calling guide](https://developers.openai.com/api/docs/guides/function-calling) and [mini model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini). No API calls happen on rendering, navigation or reruns. A request makes at most seven model calls, with a session-wide limit of twenty-four calls, a per-request service timeout, and cached validated answers scoped to the dataset and workflow context. Failures leave manual controls available.
-
-Read tools are registered in `src/tools.py`; they expose dataset/column profiles, quality findings, correlations, anonymous outcome comparisons and workflow status. Add future read tools there; analysis changes must continue through validated proposals and explicit confirmation. The model receives no individual rows, ID values or actual category labels. Known identifiers and high-cardinality record text are blocked in questions; numerical literals are also blocked outside column names. Free text cannot be perfectly anonymized, so only describe the business goal, not records. Dataset content is explicitly treated as untrusted data. Requests use `store=False`; this does not override your OpenAI organization's retention policy.
-
-Numerical claims use references to calculated tool output, displayed under **Calculated evidence**. Unsupported numerical prose is rejected and corrected within the bounded request. Tools used and evidence remain inspectable. The agent's qualitative interpretation is a proposal, not proof of predictive usefulness or leakage.
-
-For custom calculations, the agent may write DuckDB SQL and choose a Plotly chart. A parser permits only a single SELECT over `dataset` and a small function allowlist. SQL runs in a separate process on a copied in-memory table, with external access, extension installation/loading and Python replacement scans disabled, configuration locked, a five-second deadline, one execution thread and a database memory limit. Results are limited to the first thousand rows, shown locally with **View code**, and never sent back to OpenAI. No generated Python is executed. **Local SQL · no AI needed** in the chat panel provides the same safe executor without a key. This is a constrained SQL runner, not a general code sandbox.
-
-See [agent phase review and real API proposals](docs/agent_review.md), [saved results](docs/agent_live_results.json), and [generated fixtures](scripts/agent_live_check.py). Reproduce the real calls explicitly with `python scripts/agent_live_check.py`; this consumes API credit. Screenshot replay uses the saved actual API answers without new calls:
-
-```bash
-streamlit run scripts/agent_proof_app.py --server.port 8502
-# another terminal:
-python scripts/agent_browser_check.py
-```
-
+The merged agent provides real category labels in aggregate summaries, hides identifiers and free text, and only returns grouped query results to OpenAI when each group has at least five records. Row-level query results stay local. Calls are bounded to four per question and sixty per session, and verified answers are cached by dataset and workflow context. Errors leave manual controls available. All read tools use training rows after a split. Treat its recommendations as proposals to review, including whether the available data actually measures the requested outcome horizon.
 
 ## Prepare
 
@@ -132,3 +117,5 @@ Train & tune offers a baseline, logistic regression, pruned CART, random forest 
 **Decide cutoff precedes Final test.** Error costs default to 5 for a missed event and 1 for a false alarm. The cutoff minimizes cost on five-fold out-of-fold predictions from all training rows. Fix the model and cutoff before pressing the single-use final assessment button. The chosen pipeline is refitted on all training rows, then assessed on the reserved test rows. The session remembers consumed held-out splits even if later artifacts are reset. Model and cutoff controls lock after test exposure. CV/tuning and cutoff estimates may be optimistic because hyperparameters were selected on the same training data; the final test is the independent check.
 
 Clustering fits K-Means for two through eight groups, shows elbow/silhouette evidence and group profiles, and skips cutoff and supervised testing. `src/results_summary.py` provides JSON-safe aggregate summaries for future agent tools, without estimators, record assignments or raw out-of-fold arrays. Actual categorical group labels are omitted from exported agent summaries.
+
+CART pruning strength is selected from representative quantiles of each training fold's pruning path. Lasso tunes a penalty ratio multiplied by that fold's target standard deviation. Both adapt to target units without fitting preprocessing on validation or test rows; each search still has at most eight candidates.
