@@ -1,6 +1,6 @@
 # FinSight
 
-FinSight guides financial analysts through a machine learning analysis in plain language. This release delivers Upload, Inspect, Explore, Define problem and a bounded AI planning agent. Home and all eleven workflow routes exist; Prepare and later steps remain guarded placeholders. Inspect records explicit data-review decisions; Explore provides descriptive findings and Plotly charts without inventing an outcome.
+FinSight guides financial analysts through a machine learning analysis in plain language. This release delivers Upload, Inspect, Explore, Define problem, Prepare and a bounded AI planning agent. Home and all eleven workflow routes exist; Train & tune and later steps remain guarded placeholders. Inspect records explicit data-review decisions; Explore provides descriptive findings and Plotly charts without inventing an outcome.
 
 ![FinSight Home](docs/screenshots/upload-fixes/home-1440x900.png)
 
@@ -19,7 +19,7 @@ Open the URL printed by Streamlit. For Streamlit Community Cloud, select this re
 
 ## Try Upload
 
-1. Choose **Try with sample data** on Home, or **Start with my data** to upload a CSV, TSV or XLSX file.
+1. Choose **Try with sample data** on Home, or **Start with my data** to upload a CSV, TSV, XLS or XLSX file.
 2. Review the row count, column count, empty-cell percentage and repeated rows.
 3. Review **Data preview**. Open **Column types** or **Reading and data notes** for more detail. Column names and values come from the file; no outcome or categories are preselected.
 4. Correct **Use as** in Column types if a suggested type is wrong. For parsing issues, expand **File settings** to override separator, encoding, decimal mark, worksheet or missing-value tokens.
@@ -39,7 +39,7 @@ Every route checks all earlier completion flags. Placeholder pages cannot mark t
 ## Upload behavior and limits
 
 - CSV/TSV: automatic comma, semicolon, tab or pipe detection; UTF-8, UTF-16 or Windows encoding detection; editable overrides. Zero-padded codes are preserved.
-- Excel: `.xlsx` only, with worksheet selection. Formula cells use the workbook's last saved values.
+- Excel: `.xls` and `.xlsx`, with worksheet and header-row selection. Formula cells use the workbook's last saved values.
 - Currency signs, thousands grouping, decimal commas and percentages are recognized. Percentages are stored as fractions: `12.5%` becomes `0.125`. Formats such as `01/31/2024` and `31.01.2024` become dates. Ambiguous date order requires an explicit choice.
 - Blank headers receive unique names, duplicate headers are renamed, and empty trailing separators are removed, with a short note for each repair. Populated cells are never dropped to make a malformed row fit.
 - Empty markers include `NA`, `N/A`, `NULL`, `null`, `NaN`, `nan`, `None`, `?`, `-`, and `#N/A`. The list is editable.
@@ -114,3 +114,12 @@ streamlit run scripts/agent_proof_app.py --server.port 8502
 # another terminal:
 python scripts/agent_browser_check.py
 ```
+
+
+## Prepare
+
+Review each proposed input, reserve the split, then confirm the preparation plan. Sensitive fields and reference codes start excluded. Labeled tasks reserve an 80/20 split using random state 42, stratified for classification; time-ordered data recommends an earlier/later date split. Missing targets are removed before splitting. Clustering reserves no supervised test sample. After reservation, every built page, agent read tool and local SQL query uses training rows only; test values remain locked until Final test. Automatic leakage checks also use training rows only.
+
+The stored sklearn Pipeline is **unfitted**: training-median imputation and scaling for numbers; most-frequent imputation and one-hot encoding for categories, tolerating unseen values and pandas nullable/category dtypes. Later training must clone and fit this pipeline inside each cross-validation fold. Revising inputs preserves the reserved split; changing an earlier analysis step shows a reset warning first. Upload caches validation and typed columns, asks about ambiguous decimal marks, supports header-row selection, and asks whether a small set of whole numbers represents category codes. Explore excludes identifiers from defaults/findings and shows an explicitly chosen binary event's rate by group.
+
+Run `pytest -q` for the default suite. The 45,000-row tests are marked slow and excluded by default; run `pytest -m slow` explicitly when needed.

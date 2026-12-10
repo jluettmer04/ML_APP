@@ -9,6 +9,7 @@ GUIDANCE={
  'upload':('Confirm how the spreadsheet is read','Check the preview and correct any types or file settings. Confirm only when the table matches your source.'),
  'inspect':('Review the evidence before changing the table','Each flagged issue has a recommended action. Keep or exclude a column only after deciding whether it is useful.'),
  'explore':('Look for patterns before defining the prediction task','Compare distributions and associations in the reviewed data. Choose an outcome explicitly when comparing groups.'),
+ 'prepare':('Choose inputs that are available at decision time','Review the reason for every included or excluded column. Sensitive attributes start off, and automatic leakage checks run only after the training split is reserved.'),
  'define':('Describe the financial decision you want to support','The agent can propose a task and target from summary evidence. You decide which event matters and which inputs are available at decision time.'),
 }
 
@@ -41,6 +42,13 @@ def apply_proposal(wf, step, answer):
         wf.update_problem_draft(**draft)
         for key in list(st.session_state):
             if key.startswith('problem_manual_'): st.session_state.pop(key,None)
+    elif plan['action']=='prepare':
+        if step!='prepare' or not wf.is_unlocked('prepare'):raise ValueError('Confirm the problem and open Prepare first.')
+        columns=set(wf.analysis_df)-{wf.problem.get('target')}
+        if {v['column'] for v in plan['features']}!=columns:raise ValueError('Recheck the available inputs first.')
+        wf.prepare_draft['choices']={v['column']:v['use'] for v in plan['features']}
+        wf.prepare_draft['reasons']={v['column']:v['reason'] for v in plan['features']}
+        st.session_state.pop('prepare_editor',None)
     elif plan['action']=='inspect':
         if step!='inspect' or not wf.is_unlocked('inspect'): raise ValueError('Open Inspect to accept inspection changes.')
         issues=read_tool(wf,'quality_findings',{})['findings']
@@ -65,6 +73,13 @@ def proposal_card(step):
         st.caption('FINSIGHT AGENT · PROPOSAL' if plan else 'FINSIGHT AGENT · NEXT ACTION')
         st.markdown('**'+(plan['suggestion'] if plan else suggestion).replace('*','')+'**')
         st.text(' '.join(plan['reason']) if plan else reason)
+        if step in ('define','prepare') and wf.typed_df is not None:
+            from src.dataio import category_question
+            from src.tools import roles
+            frame=wf.analysis_df
+            for col in frame:
+                question=category_question(frame[col]) if roles(wf).get(col)=='Number' else None
+                if question:st.info(col+': '+question)
         if answer and answer.get('notice'): st.info(answer['notice'])
         if plan:
             if plan['action']=='problem':
@@ -78,7 +93,14 @@ def proposal_card(step):
         cols=st.columns([1,1,1,1,2])
         if cols[0].button('Accept',key='agent_accept_'+step,disabled=bool(answer and answer.get('validation_errors'))):
             if plan:
-                try: apply_proposal(wf,step,answer); st.rerun()
+                try:
+                    from src import ui
+                    if plan['action'] in ('problem','inspect'):
+                        ui.apply_change('define' if plan['action']=='problem' else 'inspect',lambda:apply_proposal(wf,step,answer))
+                    elif plan['action']=='prepare' and wf.is_complete('prepare'):
+                        ui.apply_change('prepare',lambda:(wf.reopen_preparation(),apply_proposal(wf,step,answer)),'Accepting changed inputs resets later modeling work. The reserved training and test rows stay the same.')
+                    else:apply_proposal(wf,step,answer)
+                    st.rerun()
                 except ValueError as exc: st.warning(str(exc))
             else: st.info('Use the controls below to carry out this next action. No data has been changed.')
         if cols[1].button('Change',key='agent_change_'+step):

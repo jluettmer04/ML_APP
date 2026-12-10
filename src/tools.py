@@ -13,6 +13,7 @@ READ_TOOLS = {
     'quality_findings': ('Checking missing values and quality', {}),
     'correlations': ('Checking associations', {}),
     'compare_by_outcome': ('Comparing anonymous outcome groups', {'outcome': {'type': 'string'}, 'column': {'type': 'string'}}),
+    'preparation_plan': ('Reviewing input choices and training-only checks', {}),
     'workflow_status': ('Checking completed steps', {}),
 }
 
@@ -37,6 +38,8 @@ def roles(wf):
 def levels(wf, column):
     f=frame_for(wf)
     if f is None or column not in f or roles(wf).get(column) == 'Identifier': return {}
+    if wf.split_indices is not None and column in wf.class_tokens:
+        return {k:v for k,v in wf.class_tokens[column].items() if f[column].eq(v).any()}
     counts=f[column].value_counts(dropna=True)
     if len(counts)>10: return {}
     return {f'class_{i+1}': value for i,value in enumerate(counts.index)}
@@ -48,6 +51,9 @@ def column_profile(wf, column):
     s=f[column]; role=roles(wf).get(column,'Text')
     result={'column':column,'type':role,'populated':int(s.notna().sum()),'missing':int(s.isna().sum()),'distinct':int(s.nunique())}
     if role=='Identifier' or role=='Ignore': return result
+    from src.dataio import category_question
+    question=category_question(s) if role=='Number' else None
+    if question: result['type_question']=question
     if column in numeric_columns(f):
         for name,value in [('mean',s.mean()),('median',s.median()),('std',s.std())]:
             result[name]=float(value) if pd.notna(value) and np.isfinite(value) else None
@@ -62,7 +68,10 @@ def read_tool(wf, name, arguments):
     f=frame_for(wf)
     if name=='workflow_status': return {'complete':list(wf.completed),'next_step':wf.first_incomplete()}
     if f is None: return {'available':False,'next_step':'upload'}
-    if name=='dataset_profile': return {'rows':len(f),'columns':[column_profile(wf,c) for c in f], 'category_values':'Anonymous tokens; the analyst must confirm the event locally.'}
+    if name=='preparation_plan':
+        from src.preprocessing import preparation_recommendations,ordered_dates
+        return {'inputs':preparation_recommendations(wf),'analyst_choices':wf.prepare_draft.get('choices',{}),'ordered_date_columns':ordered_dates(f,wf.column_types),'data_scope':'training only' if wf.split_indices is not None else 'before split; no automatic leakage measurements yet','leakage_findings':wf.prepare_findings if wf.split_indices is not None else []}
+    if name=='dataset_profile': return {'data_scope':'training only' if wf.split_indices is not None else 'before split','rows':len(f),'columns':[column_profile(wf,c) for c in f], 'category_values':'Anonymous tokens; the analyst must confirm the event locally.'}
     if name=='column_profile': return column_profile(wf,arguments['column'])
     if name=='quality_findings':
         return {'findings':audit(f,wf.column_types)}

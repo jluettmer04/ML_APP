@@ -6,13 +6,14 @@ from src.tools import levels, roles
 
 wf=st.session_state.wf
 
-def goal_change(): wf.set_goal(st.session_state.problem_goal_widget)
+def goal_change():
+    value=st.session_state.problem_goal_widget
+    if value!=wf.problem_goal: ui.apply_change('define',lambda:wf.set_goal(value))
 
 def edit(field,key):
     value=st.session_state[key]
-    if field=='task': wf.update_problem_draft(task=value,target=None,event=None,leakage=[])
-    elif field=='target': wf.update_problem_draft(target=value,event=None,leakage=[])
-    else: wf.update_problem_draft(**{field:value})
+    changes={'task':value,'target':None,'event':None,'leakage':[]} if field=='task' else ({'target':value,'event':None,'leakage':[]} if field=='target' else {field:value})
+    if any(wf.problem_draft.get(k)!=v for k,v in changes.items()):ui.apply_change('define',lambda:wf.update_problem_draft(**changes))
 
 def select(label,field,options):
     key='problem_manual_'+field
@@ -52,5 +53,8 @@ def render():
     for error in errors: st.warning(error)
     if wf.problem: st.success('Problem confirmed. Prepare is unlocked.')
     if st.button('Confirm problem and continue',type='primary',icon=':material/arrow_forward:',disabled=bool(errors)):
-        wf.confirm_problem(proposal);st.switch_page(st.session_state.pages['prepare'])
+        if wf.problem and any(wf.problem.get(k)!=v for k,v in proposal.items()):
+            if not ui.apply_change('define',lambda:wf.confirm_problem(proposal)):return
+        else: wf.confirm_problem(proposal)
+        st.switch_page(st.session_state.pages['prepare'])
 render()

@@ -7,7 +7,7 @@ from src.state import WorkflowState
 from streamlit.testing.v1 import AppTest
 from pathlib import Path
 
-@pytest.mark.parametrize('kind', ['numbers','categories','wide','large','wide_large'])
+@pytest.mark.parametrize('kind', ['numbers','categories','wide',pytest.param('large',marks=pytest.mark.slow),pytest.param('wide_large',marks=pytest.mark.slow)])
 def test_supported_shapes(kind):
     rng=np.random.default_rng(42)
     f=pd.DataFrame(rng.normal(size=(45000 if kind in ('large','wide_large') else 60,60 if kind in ('wide','wide_large') else 3)))
@@ -48,7 +48,7 @@ def test_decisions_and_pages_persist_and_gate():
     assert at.selectbox(key='explore_outcome').value is None
     at.switch_page('app_pages/00_home.py').run();at.switch_page('app_pages/03_explore.py').run();assert not at.exception
 
-@pytest.mark.parametrize('kind', ['numbers','categories','wide','large','wide_large'])
+@pytest.mark.parametrize('kind', ['numbers','categories','wide',pytest.param('large',marks=pytest.mark.slow),pytest.param('wide_large',marks=pytest.mark.slow)])
 def test_pages_with_supported_shapes(kind):
     rng=np.random.default_rng(4)
     f=pd.DataFrame(rng.normal(size=(45000 if kind in ('large','wide_large') else 80,60 if kind in ('wide','wide_large') else 3)))

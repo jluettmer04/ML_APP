@@ -17,7 +17,7 @@ def state():
 
 
 def plan():
-    return dict(suggestion='Review this analysis plan',reason=['The target has suitable variation.','Confirm which event matters to the decision.'],answer='The profile supports reviewing this task.',action='problem',task='Classification',target='finish?',event='class_2',leakage=[],inspect_columns=[],remove_duplicates=False,facts=[{'tool_index':0,'path':'rows'}],sql=None)
+    return dict(suggestion='Review this analysis plan',reason=['The target has suitable variation.','Confirm which event matters to the decision.'],answer='The profile supports reviewing this task.',action='problem',task='Classification',target='finish?',event='class_2',leakage=[],inspect_columns=[],remove_duplicates=False,features=[],facts=[{'tool_index':0,'path':'rows'}],sql=None)
 
 
 class Mock:

@@ -4,10 +4,10 @@ from src.workflow import STEPS, BY_KEY
 
 
 def reset_upload_widgets(replace_uploader=False):
-    for key in ("column_editor", "editor_signature", "reviewed", "parse_signature", "separator", "encoding", "decimal", "sheet", "missing_tokens"):
+    for key in ("column_editor", "editor_signature", "reviewed", "parse_signature", "separator", "encoding", "decimal", "sheet", "missing_tokens", "header_row"):
         st.session_state.pop(key, None)
     for key in list(st.session_state):
-        if key.startswith("date_order_"):
+        if key.startswith(("date_order_","number_order_")):
             st.session_state.pop(key, None)
     if replace_uploader:
         st.session_state.uploader_version = st.session_state.get("uploader_version", 0) + 1
@@ -89,7 +89,9 @@ def sidebar(pages, active):
         if wf.file_meta:
             st.caption("CURRENT DATASET")
             st.text(wf.file_meta["name"])
-            st.caption(f"{wf.file_meta['rows']:,} rows × {wf.file_meta['columns']:,} columns · Confirmed")
+            if wf.split_indices is not None:
+                st.caption(f"{len(wf.split_indices['train']):,} rows · Clustering (no test sample)" if wf.split_indices['strategy']=='Clustering' else f"{len(wf.split_indices['train']):,} training rows · Test rows locked")
+            else: st.caption(f"{wf.file_meta['rows']:,} rows × {wf.file_meta['columns']:,} columns · Confirmed")
         elif wf.source:
             st.caption("DATASET AWAITING CONFIRMATION")
             st.text(wf.source["name"])
@@ -121,3 +123,48 @@ def placeholder(key):
         st.caption(f"Planned result: {step.outcome}.")
     st.button(f"Complete {step.title.lower()}", type="primary", disabled=True,
               help="This workflow step has not been implemented yet.")
+
+
+def apply_change(step, action, message='This change resets later analysis work. Your reserved split and any later model results will be removed.'):
+    """Defer an upstream mutation until the analyst has seen its consequence."""
+    wf=st.session_state.wf
+    index=next(i for i,s in enumerate(STEPS) if s.key==step)
+    later=any(s.key in wf.completed for s in STEPS[index+1:]) or (wf.split_indices is not None and index<=4)
+    if later:
+        st.session_state.pending_workflow_change={'action':action,'message':message}
+        return False
+    action();return True
+
+
+@st.dialog('Review the effect of this change')
+def _change_dialog():
+    pending=st.session_state.pending_workflow_change
+    st.warning(pending['message'])
+    st.write('Nothing has been reset yet. Continue to apply this change, or keep the current analysis.')
+    yes,no=st.columns(2)
+    if yes.button('Apply change and reset later work',type='primary'):
+        pending['action']();st.session_state.pop('pending_workflow_change',None)
+        _restore_widgets();st.rerun()
+    if no.button('Keep current analysis'):
+        st.session_state.pop('pending_workflow_change',None);_restore_widgets();st.rerun()
+
+
+def _restore_widgets():
+    reset_upload_widgets()
+    for key in list(st.session_state):
+        if key.startswith(('problem_manual_','problem_goal_widget','prepare_','explore_','inspect_','replacement_file_')):
+            st.session_state.pop(key,None)
+
+
+def pending_changes():
+    if st.session_state.get('pending_workflow_change'): _change_dialog()
+
+
+def split_bar(train,test):
+    import plotly.graph_objects as go
+    total=train+test
+    figure=go.Figure()
+    for label,count,color in [('Training',train,'#0F766E'),('Test · locked',test,'#0B1F3A')]:
+        if count:figure.add_trace(go.Bar(name=label,x=[count],y=['Rows'],orientation='h',marker_color=color,text=[f'{label}: {count:,} ({count/total:.0%})'],textposition='inside',hovertemplate='%{x:,} rows<extra>%{fullData.name}</extra>'))
+    figure.update_layout(barmode='stack',height=115,margin=dict(l=0,r=0,t=0,b=0),showlegend=False,paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',xaxis=dict(visible=False),yaxis=dict(visible=False),font=dict(color='white'))
+    st.plotly_chart(figure,width='stretch',key='prepare_split_bar',config={'displayModeBar':False})

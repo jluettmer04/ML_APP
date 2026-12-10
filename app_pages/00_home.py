@@ -10,9 +10,8 @@ with st.container(horizontal=True):
     if st.button("Start with my data", type="primary", icon=":material/arrow_forward:"):
         st.switch_page(st.session_state.pages["upload"])
     if st.button("Try with sample data", icon=":material/science:"):
-        wf.set_source("synthetic_finance.csv", sample_bytes())
-        ui.reset_upload_widgets()
-        st.switch_page(st.session_state.pages["upload"])
+        if ui.apply_change('upload',lambda:(wf.set_source('synthetic_finance.csv',sample_bytes()),ui.reset_upload_widgets())):
+            st.switch_page(st.session_state.pages['upload'])
 with st.container(key="use_cases"):
     for index, (col, icon, question, detail) in enumerate(zip(st.columns(3), ["shield", "payments", "groups"],
         ["Will this customer default?", "What is this worth?", "Which customers are alike?"],

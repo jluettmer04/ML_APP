@@ -1,14 +1,14 @@
 import streamlit as st
 import plotly.express as px
 from src import ui
-from src.eda import findings, numeric_columns, correlations, one_variable, two_variables, style, COLORS
+from src.eda import findings, numeric_columns, correlations, one_variable, two_variables, style, COLORS, chart_columns, compare_outcome
 
 wf = st.session_state.wf
 
 def save(name, widget):
     value = st.session_state[widget]
     if wf.explore_settings.get(name) != value:
-        wf.invalidate_from('explore'); wf.explore_settings[name] = value
+        wf.explore_settings[name] = value
 
 def select(label, name, options):
     key = 'explore_' + name
@@ -21,11 +21,17 @@ def render():
     if not wf.is_unlocked('explore'):
         ui.placeholder('explore'); return
     frame = wf.analysis_df
+    frame = frame[chart_columns(frame,wf.column_types)]
     ui.header('What is in this data?', 'Explore distributions and associations in the data you chose to keep.', 3)
     st.caption('This is an initial descriptive review before a train/test split. It does not estimate future model performance; a held-out test set must remain untouched once created.')
+    if frame.empty or not len(frame.columns):
+        st.info('No descriptive columns remain. Review the types in Upload.')
+        if st.button('Continue to define problem',type='primary'):
+            wf.complete('explore');st.switch_page(st.session_state.pages['define'])
+        return
     with st.container(border=True):
         st.markdown('**Key findings**')
-        st.markdown('\n'.join('- ' + finding for finding in findings(frame)))
+        st.markdown('\n'.join('- ' + finding for finding in findings(frame,wf.column_types)))
     a,b,c,d = st.tabs(['One variable', 'Two variables', 'Compare by outcome', 'Correlations'])
     with a:
         col = select('Variable', 'one', list(frame.columns))
@@ -46,9 +52,14 @@ def render():
             if not others: st.info('Keep another column in Inspect to compare it with this outcome.')
             else:
                 feature = select('Compare this variable', 'feature', others)
-                if outcome in numeric_columns(frame):
+                event=None
+                if frame[outcome].nunique()==2:
+                    event=select('Event whose rate to show','event',[None]+list(frame[outcome].dropna().unique()))
+                    if event is None: st.info('Choose which outcome value counts as the event; its rate will be shown by group.')
+                elif outcome in numeric_columns(frame):
                     st.caption('A numeric outcome is shown as values, without inventing outcome groups.')
-                fig, note = two_variables(frame, outcome, feature); st.caption(note); st.plotly_chart(fig,width='stretch',key='outcome_chart')
+                if frame[outcome].nunique()!=2 or event is not None:
+                    fig, note = compare_outcome(frame, outcome, feature,event); st.caption(note); st.plotly_chart(fig,width='stretch',key='outcome_chart')
     with d:
         corr, pairs = correlations(frame)
         if len(corr) < 2: st.info('At least two varying numeric columns with overlapping values are needed for correlations.')

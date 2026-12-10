@@ -5,7 +5,7 @@ from pandas.api.types import is_numeric_dtype, is_datetime64_any_dtype
 from src import ui
 from src.dataio import (ReadOptions, UploadError, read_table, sheet_names, fingerprint,
                         schema_for, role_errors, build_typed_frame, quality_notes,
-                        date_order, ENCODINGS, SEPARATORS)
+                        date_order, decimal_ambiguous, category_question, ENCODINGS, SEPARATORS)
 from src.sample import sample_bytes
 
 wf = st.session_state.wf
@@ -19,9 +19,11 @@ def notify_change(changed, was_confirmed):
 def save_setting(field, key):
     was_confirmed = wf.is_complete("upload")
     value = st.session_state[key]
+    if field == "header_row": value=value or None
     if field == "missing":
         value = tuple([""] + [v.strip() for v in value.split(";") if v.strip()])
-    notify_change(wf.update_upload_options(**{field: value}), was_confirmed)
+    if getattr(wf.upload_options,field)!=value:
+        ui.apply_change('upload',lambda:notify_change(wf.update_upload_options(**{field:value}),was_confirmed))
 
 
 def save_types():
@@ -30,19 +32,26 @@ def save_types():
     for row, changes in st.session_state.column_editor.get("edited_rows", {}).items():
         if "Use as" in changes:
             schema.loc[int(row), "Use as"] = changes["Use as"]
-    notify_change(wf.update_upload_schema(schema), was_confirmed)
+    if not wf.upload_schema.equals(schema): ui.apply_change('upload',lambda:notify_change(wf.update_upload_schema(schema),was_confirmed))
 
 
 def save_date_order(column, key):
     was_confirmed = wf.is_complete("upload")
-    notify_change(wf.update_date_order(column, st.session_state[key]), was_confirmed)
+    value=st.session_state[key]
+    if wf.date_orders.get(column)!=value: ui.apply_change('upload',lambda:notify_change(wf.update_date_order(column,value),was_confirmed))
+
+
+def save_number_order(column,key):
+    value=st.session_state[key]
+    if wf.number_orders.get(column)!=value: ui.apply_change('upload',lambda:wf.update_number_order(column,value))
 
 
 def load_file(key):
     file = st.session_state.get(key)
     # Streamlit deleting a widget during navigation is never a source change.
-    if file is not None and wf.set_source(file.name, file.getvalue()):
-        ui.reset_upload_widgets()
+    if file is not None:
+        name,data=file.name,file.getvalue()
+        ui.apply_change('upload',lambda:(wf.set_source(name,data),ui.reset_upload_widgets()))
 
 
 @st.cache_data(show_spinner=False, max_entries=3, ttl=1800)
@@ -58,18 +67,19 @@ def restore(key, value):
 @st.dialog("Replace dataset")
 def replace_file():
     key = f"replacement_file_{wf.source_revision}"
-    file = st.file_uploader("Choose a replacement", type=["csv", "tsv", "xlsx"], key=key)
+    file = st.file_uploader("Choose a replacement", type=["csv", "tsv", "xlsx", "xls"], key=key)
     st.caption("Your current dataset stays in place until you choose a replacement.")
     if file is not None:
-        if wf.set_source(file.name, file.getvalue()):
-            ui.reset_upload_widgets()
+        name,data=file.name,file.getvalue()
+        # A replacement is already in a dialog; queue the reset warning for the next run.
+        ui.apply_change('upload',lambda:(wf.set_source(name,data),ui.reset_upload_widgets()))
         st.rerun()
 
 
 def render_settings(slot):
     options = wf.upload_options
     values = {"separator": options.delimiter, "encoding": options.encoding,
-              "decimal": options.decimal, "missing_tokens": ";".join(v for v in options.missing if v)}
+              "decimal": options.decimal, "header_row": options.header_row or 0, "missing_tokens": ";".join(v for v in options.missing if v)}
     for key, value in values.items():
         restore(key, value)
     with slot.expander("File settings", icon=":material/settings:"):
@@ -81,7 +91,8 @@ def render_settings(slot):
         c3.selectbox("Decimal mark", ["Auto", ".", ","],
                      format_func=lambda v: {"Auto": "Detect automatically", ".": "Point (1.25)", ",": "Comma (1,25)"}[v],
                      key="decimal", on_change=save_setting, args=("decimal", "decimal"))
-        if wf.source["name"].lower().endswith(".xlsx"):
+        st.number_input("Header row (0 = suggest automatically)",min_value=0,max_value=100,key="header_row",on_change=save_setting,args=("header_row","header_row"))
+        if wf.source["name"].lower().endswith((".xlsx",".xls")):
             names = sheet_names(wf.source["data"])
             restore("sheet", options.sheet or names[0])
             st.selectbox("Worksheet", names, key="sheet", on_change=save_setting, args=("sheet", "sheet"))
@@ -108,9 +119,9 @@ def render():
     ui.header("Upload your data", "Choose a spreadsheet to begin your analysis." if not loaded else "", 1)
     if not loaded:
         key = f"upload_file_{wf.source_revision}"
-        st.file_uploader("Choose a dataset", type=["csv", "tsv", "xlsx"], key=key,
+        st.file_uploader("Choose a dataset", type=["csv", "tsv", "xlsx", "xls"], key=key,
                          on_change=load_file, args=(key,), help="CSV, TSV or Excel. Up to 200 MB, 100,000 rows and 500 columns.")
-        st.caption(":material/privacy_tip: Use public or anonymized data only. No data is sent to an external AI service.")
+        st.caption(":material/privacy_tip: Use public or anonymized data only. The agent receives schema and summary statistics only, after you ask.")
         with st.container(border=True, key="state_card"):
             st.markdown("**Start with one table**")
             st.write("Choose your file above, or try 48 generated financial records with no real customer data.")
@@ -118,6 +129,18 @@ def render():
                 wf.set_source("synthetic_finance.csv", sample_bytes())
                 ui.reset_upload_widgets()
                 st.rerun()
+        return
+
+    if wf.split_indices is not None:
+        with st.container(border=True):
+            st.text(wf.source['name'])
+            st.info('A training sample is reserved. Only its rows are shown here; test rows stay locked until Final test.')
+            if st.button('Edit source settings or replace the file'):
+                ui.apply_change('upload',lambda:wf.invalidate_from('prepare'))
+        frame=wf.analysis_df
+        ui.metrics([('Training rows',f'{len(frame):,}'),('Columns',f'{len(frame.columns):,}')])
+        st.dataframe(frame.head(20),hide_index=True,width='stretch')
+        if st.button('Continue to Inspect',type='primary'):st.switch_page(st.session_state.pages['inspect'])
         return
 
     bar, kpis, preview, settings, types, notes_slot = [st.container() for _ in range(6)]
@@ -129,8 +152,7 @@ def render():
             if wf.upload_schema is None:
                 wf.upload_schema = schema_for(frame, wf.upload_options.decimal)
             schema = wf.upload_schema
-            errors = role_errors(frame, schema, wf.upload_options.decimal, wf.date_orders)
-            typed = build_typed_frame(frame, schema, wf.upload_options.decimal, wf.date_orders, strict=False)
+            errors,typed = wf.upload_preview(frame)
     except UploadError as exc:
         file_bar(bar, disabled=True)
         preview.error(str(exc), icon=":material/error_outline:")
@@ -147,11 +169,13 @@ def render():
         st.switch_page(st.session_state.pages["inspect"])
     with kpis:
         ui.metrics([("Rows", f"{len(frame):,}"), ("Columns", f"{len(frame.columns):,}"),
-                    ("Empty cells", f"{frame.isna().sum().sum() / frame.size:.1%}"),
-                    ("Repeated rows", f"{frame.duplicated().sum():,}")])
+                    ("Empty cells", f"{wf._upload_cache['summary']['empty']:.1%}"),
+                    ("Repeated rows", f"{wf._upload_cache['summary']['duplicates']:,}")])
         for note in notes[1:]:
             if any(word in note.lower() for word in ("named", "renamed", "trailing")):
                 st.caption(note)
+        for note in notes:
+            if "Suggested header" in note: st.info(note)
     with preview:
         st.subheader("Data preview")
         st.caption(f"First {min(20, len(frame))} of {len(frame):,} rows · Numbers and dates reflect the column types below.")
@@ -171,12 +195,20 @@ def render():
         st.session_state.editor_signature = editor_signature
     dates = [row["Column"] for _, row in schema.iterrows() if row["Use as"] == "Date"]
     pending_dates = [col for col in dates if wf.date_orders.get(col, date_order(frame[col])) not in ("Month first", "Day first")]
-    with types.expander("Column types", icon=":material/table_chart:", expanded=bool(pending_dates)):
+    with types.expander("Column types", icon=":material/table_chart:", expanded=bool(pending_dates) or any("decimal" in e for e in errors)):
         st.caption("Correct any suggestion in Use as. Identifier is a reference code; Ignore leaves a column out of later analysis.")
         st.data_editor(schema, key="column_editor", hide_index=True, width="stretch",
                        height=min(400, 36 * (len(schema) + 1) + 4), on_change=save_types,
                        disabled=["Column", "Detected type", "Missing", "Distinct"],
                        column_config={"Use as": st.column_config.SelectboxColumn(options=["Number", "Category", "Date", "Text", "Identifier", "Ignore"], required=True)})
+        for col in frame:
+            if schema.loc[schema.Column==col,'Use as'].iloc[0]!='Number': continue
+            if wf.upload_options.decimal=='Auto' and col in wf._upload_cache['summary']['ambiguous']:
+                key='number_order_'+hashlib.sha256(col.encode()).hexdigest()[:12]
+                restore(key,wf.number_orders.get(col,'Auto'))
+                st.selectbox('Decimal mark: '+col,['Auto','.',','],format_func=lambda v:{'Auto':'Choose the interpretation','.':'Comma groups thousands (1,234 = 1234)',',':'Comma is decimal (1,234 = 1.234)'}[v],key=key,on_change=save_number_order,args=(col,key))
+            question=wf._upload_cache['summary']['questions'].get(col)
+            if question: st.info(col+': '+question)
         for col in dates:
             # ISO dates state their order already. Other date styles remain correctable.
             if frame[col].dropna().astype(str).str.match(r"^\d{4}[-/]").all():
@@ -188,9 +220,9 @@ def render():
                          on_change=save_date_order, args=(col, key),
                          help="For 01/02/2024, Month first means January 2; Day first means February 1.")
     with notes_slot.expander("Reading and data notes", icon=":material/fact_check:"):
-        for note in notes + quality_notes(frame):
+        for note in notes + wf._upload_cache['summary']['notes']:
             st.write(note)
-        st.caption("Use public or anonymized data only. No external AI service is called. The source values are retained separately from the typed dataset.")
+        st.caption("Use public or anonymized data only. The optional agent receives only schema and summary statistics when requested. The source values are retained separately from the typed dataset.")
 
 
 render()

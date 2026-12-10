@@ -12,6 +12,8 @@ def audit(frame, schema):
     roles = dict(zip(schema.Column, schema['Use as']))
     for col in frame:
         s = frame[col]; values = s.dropna(); n = len(values)
+        if roles.get(col)=='Ignore': continue
+        if set(values.astype(str).unique()) in ({'0','1'},{'0.0','1.0'}): continue
         if roles.get(col) == 'Identifier':
             issues.append(dict(column=col, kind='Reference code', found=f'{col} is marked as an identifier ({s.nunique():,} distinct values).', why='Reference codes can make a model memorize records instead of learning useful patterns.', recommendation='Exclude'))
         elif n >= 10 and s.nunique() / n > .95 and not pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_datetime64_any_dtype(s):
@@ -57,10 +59,16 @@ def correlations(frame):
     return corr.loc[selected, selected], pairs
 
 
-def findings(frame):
+def chart_columns(frame, schema=None):
+    roles=dict(zip(schema.Column,schema["Use as"])) if schema is not None else {}
+    return [c for c in frame if roles.get(c) not in ("Identifier","Ignore")]
+
+
+def findings(frame, schema=None):
+    frame=frame[chart_columns(frame,schema)]
     if frame.empty or not len(frame.columns):
         return ['No observations or columns remain. Review your Inspect decisions.']
-    result = [f'The reviewed table contains {len(frame):,} observations and {len(frame.columns):,} columns.']
+    result = []
     missing = frame.isna().mean(); col = missing.idxmax()
     result.append(f'{col} has the most empty values ({missing[col]:.1%}).' if missing[col] else 'There are no empty cells in the reviewed table.')
     corr, pairs = correlations(frame)
@@ -77,6 +85,7 @@ def findings(frame):
         if len(s): result.append(f'{col} has a median of {s.median():,.2f}, with values from {s.min():,.2f} to {s.max():,.2f}.')
     if len(result) < 3:
         result.append(f'{sum(frame[c].nunique() <= 1 for c in frame):,} columns have at most one populated value.')
+    if len(result)<3: result.append('Category frequencies describe associations; they do not establish causes.')
     return result[:4]
 
 
@@ -126,3 +135,21 @@ def two_variables(frame, x, y):
     table = pd.crosstab(data[x], data[y], normalize='index') * 100
     fig = px.imshow(table, labels=dict(x=y,y=x,color='Row share (%)'), color_continuous_scale=['#F3F6F9', COLORS[0]], aspect='auto', zmin=0,zmax=100)
     return style(fig), 'Shares within each row group, using populated values in the 20 largest categories on each axis; associations do not establish causes.'
+
+
+def compare_outcome(frame,outcome,feature,event=None):
+    values=frame[outcome].dropna().unique()
+    if len(values)==2 and event is not None:
+        data=frame[[outcome,feature]].dropna().copy()
+        data['__event_rate__']=(data[outcome]==event).astype(float)
+        if feature in numeric_columns(frame) and data[feature].nunique()>10:
+            data['__group__']=pd.qcut(data[feature],q=5,duplicates='drop').astype(str)
+            label='Equal-frequency ranges of '+feature
+        else:
+            data['__group__']=data[feature].astype(str);label=feature
+        top=data['__group__'].value_counts().head(20).index
+        rates=data[data['__group__'].isin(top)].groupby('__group__',observed=True)['__event_rate__'].mean()
+        fig=px.bar(x=rates.index,y=rates.values,labels={'x':label,'y':f'Rate of {event}'},color_discrete_sequence=COLORS)
+        fig.update_yaxes(tickformat='.0%',range=[0,1])
+        return style(fig),'Outcome rate per populated group; at most the largest twenty groups. Numeric inputs use up to five equal-frequency ranges. Association does not establish cause.'
+    return two_variables(frame,outcome,feature)
