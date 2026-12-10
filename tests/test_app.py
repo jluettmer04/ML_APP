@@ -2,7 +2,7 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 from src.state import WorkflowState
 from src.sample import sample_bytes
-from src.dataio import read_table, schema_for
+from src.dataio import read_table, schema_for, fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -27,12 +27,11 @@ def test_upload_confirm_and_unlocked_placeholder():
     wf.set_source('new_schema.csv', sample_bytes())
     at.switch_page('app_pages/01_upload.py').run()
     assert not at.exception
-    assert next(b for b in at.button if b.label == 'Use this dataset').disabled
-    at.checkbox(key='reviewed').check().run()
+    assert not next(b for b in at.button if b.label == 'Use this dataset').disabled
+    assert not at.checkbox
     next(b for b in at.button if b.label == 'Use this dataset').click().run()
     assert not at.exception
     assert at.session_state.wf.completed == ['upload']
-    next(b for b in at.button if b.label == 'Continue to Inspect').click().run()
     assert at.title[0].value == 'Inspect'
     assert any('Ready for the next build' in h.value for h in at.subheader)
     assert at.session_state.wf.completed == ['upload']
@@ -54,8 +53,8 @@ def test_parse_change_relocks_inspect_and_discards_accepted_data():
     at = app()
     at.session_state.wf.set_source('test.csv', sample_bytes())
     at.switch_page('app_pages/01_upload.py').run()
-    at.checkbox(key='reviewed').check().run()
     next(b for b in at.button if b.label == 'Use this dataset').click().run()
+    at.switch_page('app_pages/01_upload.py').run()
     at.selectbox(key='separator').select(';').run()
     assert not at.exception
     assert not at.session_state.wf.is_unlocked('inspect')
@@ -68,9 +67,22 @@ def test_confirmed_types_survive_navigation():
     at.switch_page('app_pages/01_upload.py').run()
     frame, _ = read_table('test.csv', sample_bytes())
     schema = schema_for(frame); schema.loc[0, 'Use as'] = 'Text'
-    at.session_state.wf.confirm_upload(frame, schema, at.session_state.parse_signature, '.')
+    at.session_state.wf.confirm_upload(frame, schema, fingerprint(sample_bytes(), at.session_state.wf.upload_options), 'Auto')
     at.switch_page('app_pages/02_inspect.py').run()
     at.switch_page('app_pages/01_upload.py').run()
     assert not at.exception
     assert at.dataframe[1].value['Use as'].iloc[0] == 'Text'
-    assert not next(b for b in at.button if b.label == 'Continue to Inspect').disabled
+    assert not next(b for b in at.button if b.label == 'Use this dataset').disabled
+
+
+def test_compact_upload_and_empty_state():
+    at = app()
+    at.switch_page('app_pages/01_upload.py').run()
+    assert not any(b.label == 'Use this dataset' for b in at.button)
+    at.session_state.wf.set_source('test.csv', sample_bytes())
+    at.run()
+    assert not at.exception
+    assert not at.checkbox and not at.tabs and not at.get('file_uploader')
+    assert any(b.label == 'Replace file' for b in at.button)
+    assert not any('What this means for your decision' in m.value for m in at.markdown)
+    assert at.dataframe[0].value['monthly_inflow'].dtype.kind == 'f'

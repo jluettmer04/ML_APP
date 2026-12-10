@@ -1,7 +1,8 @@
 """The sole domain state object; widget keys are only transient UI state."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from src.workflow import STEPS
+from src.dataio import ReadOptions, build_typed_frame
 
 RANDOM_STATE = 42
 
@@ -10,10 +11,15 @@ RANDOM_STATE = 42
 class WorkflowState:
     completed: list[str] = field(default_factory=list)
     raw_df: Any = None
+    typed_df: Any = None
     file_meta: dict = field(default_factory=dict)
     column_types: Any = None
     source: dict | None = None
     accepted_signature: str | None = None
+    upload_options: ReadOptions = field(default_factory=ReadOptions)
+    upload_schema: Any = None
+    date_orders: dict = field(default_factory=dict)
+    source_revision: int = 0
     problem: Any = None
     selected_features: Any = None
     split_indices: Any = None
@@ -43,7 +49,7 @@ class WorkflowState:
         index = next(i for i, s in enumerate(STEPS) if s.key == key)
         self.completed = [s.key for s in STEPS[:index] if s.key in self.completed]
         fields = {
-            "upload": ["raw_df", "column_types", "accepted_signature", "file_meta"],
+            "upload": ["raw_df", "typed_df", "column_types", "accepted_signature", "file_meta"],
             "define": ["problem"],
             "prepare": ["selected_features", "split_indices", "preprocessing"],
             "train": ["trained_results"], "compare": ["chosen_model"],
@@ -55,13 +61,55 @@ class WorkflowState:
                 setattr(self, name, {} if name in ("file_meta", "trained_results") else None)
 
     def set_source(self, name, data):
+        if self.source == {"name": name, "data": data}:
+            return False
         self.invalidate_from("upload")
         self.source = {"name": name, "data": data}
+        self.upload_options = ReadOptions()
+        self.upload_schema = None
+        self.date_orders = {}
+        self.source_revision += 1
         self.chat_history = []
+        return True
+
+    def update_upload_options(self, **changes):
+        """Only explicit, genuinely different user choices invalidate work."""
+        updated = replace(self.upload_options, **changes)
+        if updated == self.upload_options:
+            return False
+        self.invalidate_from("upload")
+        self.upload_options = updated
+        self.upload_schema = None
+        self.date_orders = {}
+        return True
+
+    def update_upload_schema(self, schema):
+        if self.upload_schema is not None and self.upload_schema.equals(schema):
+            return False
+        self.invalidate_from("upload")
+        self.upload_schema = schema.copy(deep=True)
+        return True
+
+    def update_date_order(self, column, order):
+        if self.date_orders.get(column) == order:
+            return False
+        self.invalidate_from("upload")
+        self.date_orders[column] = order
+        return True
+
+    @property
+    def analysis_df(self):
+        """All later analysis must obtain its data here, never from raw_df."""
+        if self.typed_df is None:
+            raise ValueError("Confirm a dataset before starting an analysis.")
+        return self.typed_df
 
     def confirm_upload(self, frame, schema, signature, decimal):
+        typed = build_typed_frame(frame, schema, decimal, self.date_orders)
         self.invalidate_from("upload")
         self.raw_df = frame.copy(deep=True)
+        self.typed_df = typed
+        self.upload_schema = schema.copy(deep=True)
         self.column_types = schema.copy(deep=True)
         self.accepted_signature = signature
         self.file_meta = {"name": self.source["name"], "rows": len(frame), "columns": len(frame.columns), "decimal": decimal}

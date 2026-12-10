@@ -2,7 +2,7 @@
 
 FinSight guides financial analysts through a machine learning analysis in plain language. This release delivers the app skeleton and a complete Upload page. Home and all eleven workflow routes exist; Inspect and later steps are guarded placeholders, with no simulated analysis or model results.
 
-![FinSight Home](docs/screenshots/after/home-1440.png)
+![FinSight Home](docs/screenshots/upload-fixes/home-1440x900.png)
 
 ## Run locally
 
@@ -21,11 +21,11 @@ Open the URL printed by Streamlit. For Streamlit Community Cloud, select this re
 
 1. Choose **Try with sample data** on Home, or **Start with my data** to upload a CSV, TSV or XLSX file.
 2. Review the row count, column count, empty-cell percentage and repeated rows.
-3. Review **Data preview**, **Column types** and **Data notes**. Column names and values come from the file; no outcome or categories are preselected.
+3. Review **Data preview**. Open **Column types** or **Reading and data notes** for more detail. Column names and values come from the file; no outcome or categories are preselected.
 4. Correct **Use as** in Column types if a suggested type is wrong. For parsing issues, expand **File settings** to override separator, encoding, decimal mark, worksheet or missing-value tokens.
-5. Check the review box and select **Use this dataset**. **Continue to Inspect** opens the next placeholder; later steps remain locked.
+5. Select **Use this dataset** once to confirm and open the existing Inspect placeholder. Later steps remain locked. If date order is ambiguous, choose Month first or Day first in Column types before confirming.
 
-Changing a file, parsing rule or type choice cancels confirmation and discards downstream artifacts. Returning to a confirmed upload retains its types. New files start with automatic parsing settings.
+Changing a file, parsing rule or type choice cancels confirmation and discards downstream artifacts. Returning to a page preserves all settings, types, date choices and confirmed work. **Replace file** opens a chooser and keeps the current dataset until a replacement is selected. New files start with automatic settings. The sidebar reflects changes in the same run.
 
 ## Workflow
 
@@ -40,10 +40,12 @@ Every route checks all earlier completion flags. Placeholder pages cannot mark t
 
 - CSV/TSV: automatic comma, semicolon, tab or pipe detection; UTF-8, UTF-16 or Windows encoding detection; editable overrides. Zero-padded codes are preserved.
 - Excel: `.xlsx` only, with worksheet selection. Formula cells use the workbook's last saved values.
-- Decimal commas are detected from values. Ambiguous conventions require analyst review; no inference is treated as a fact.
-- Empty, malformed, unsupported, duplicate-header and blank-header files get actionable errors. Non-numeric or infinite values cannot be confirmed as Number; unreadable dates cannot be confirmed as Date.
+- Currency signs, thousands grouping, decimal commas and percentages are recognized. Percentages are stored as fractions: `12.5%` becomes `0.125`. Formats such as `01/31/2024` and `31.01.2024` become dates. Ambiguous date order requires an explicit choice.
+- Blank headers receive unique names, duplicate headers are renamed, and empty trailing separators are removed, with a short note for each repair. Populated cells are never dropped to make a malformed row fit.
+- Empty markers include `NA`, `N/A`, `NULL`, `null`, `NaN`, `nan`, `None`, `?`, `-`, and `#N/A`. The list is editable.
+- Empty, genuinely malformed and unsupported files get actionable errors. Non-numeric or infinite values cannot be confirmed as Number; unreadable dates cannot be confirmed as Date.
 - Limits: 200 MB uploaded file, 200 MB expanded workbook, 100,000 observations, 500 columns. These are safety ceilings, not a guarantee that every file near those limits fits the deployment's memory budget.
-- CSV values stay as source strings; Excel values retain their loaded types. Confirmed column types are interpretation metadata. No imputation, encoding, scaling, target selection or model fitting runs in this release.
+- `raw_df` preserves the source values separately from a validated `typed_df`. Future analysis must use `wf.analysis_df`, which exposes the confirmed typed table. The preview shows typed, right-aligned numbers. No imputation, encoding, scaling, target selection or model fitting runs in this release.
 
 ## Verification and design evidence
 
@@ -53,12 +55,12 @@ python -m playwright install chromium
 pytest -q
 # In another terminal, keep streamlit run app.py running:
 python scripts/browser_check.py
-python scripts/visual_check.py after
+python scripts/visual_check.py
 ```
 
-The [design review](docs/design_review.md) names the five biggest design problems and their fixes, with before/after captures for Home, empty Upload, loaded Upload, broken Upload and a locked page at **1440 px and 800 px**. [Open the visual gallery](docs/design-review.html) for all twenty screenshots.
+The current [Upload fix review](docs/upload_fixes_review.md) records the regression-first tests, the exact Home round trip, the requirements check and new **1440×900** screenshots. The [original design review](docs/design_review.md) and [original screenshot gallery](docs/design-review.html) remain as historical evidence of the first build.
 
-Tests cover unfamiliar schemas, regional CSVs, Excel sheets, invalid input, type overrides, explicit confirmation, state invalidation and route locking. Browser checks use three independently shaped generated files and exercise real upload controls and navigation. ML tests will be added with the later ML steps.
+Tests cover unfamiliar schemas, regional CSVs, Excel sheets, repairs, missing markers, numerical/date types, overrides, confirmation, state invalidation and route locking. Real-browser checks exercise file inputs, replacement, the exact A1 settings/navigation sequence, Excel recovery and ambiguous-date blocking. AppTest covers date-order choices and nonfirst-worksheet persistence. ML tests will be added with the later ML steps.
 
 ## Structure
 
@@ -81,5 +83,7 @@ scripts/                  real-browser checks and screenshot capture
 Use public or anonymized records. Files are processed on the app server, with a session working copy and a temporary parsing cache retained for up to thirty minutes. No external AI service is called. Credentials and local environments are ignored by Git.
 
 The course loan dataset and the other real sample datasets are not included. The included sample is synthetic and is not presented as course data. Modeling, the conversational assistant, predictions, reports, and deployment are future phases. The planned analytics safeguards in `docs/SPEC.md` require splitting before fitted preprocessing, training-only cross-validation, one final test assessment, cutoffs based on out-of-fold training predictions, and refitting before scoring new cases.
+
+`docs/REQUIREMENTS.md` is checked at every phase boundary and takes precedence over `docs/SPEC.md`; explicit user instructions take precedence over both.
 
 Educational decision support only. FinSight must not make automated credit decisions.

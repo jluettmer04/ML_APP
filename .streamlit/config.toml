@@ -12,8 +12,11 @@ showWidgetBorder = true
 baseRadius = "0.5rem"
 
 [theme.sidebar]
-backgroundColor = "#F3F6F9"
-secondaryBackgroundColor = "#E8EEF3"
+backgroundColor = "#0B1F3A"
+secondaryBackgroundColor = "#17324F"
+textColor = "#ECF1F7"
+primaryColor = "#57C5BA"
+borderColor = "#28425C"
 
 [server]
 maxUploadSize = 200

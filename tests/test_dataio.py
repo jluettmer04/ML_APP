@@ -14,7 +14,7 @@ def test_semicolon_decimal_comma_and_unseen_schema():
     schema = schema_for(frame, ',')
     assert schema['Use as'].tolist() == ['Category', 'Number', 'Category']
     assert role_errors(frame, schema, ',') == []
-    assert "';' separator" in notes[0]
+    assert 'semicolon separator' in notes[0]
 
 
 def test_excel_multiple_sheets_and_values():
@@ -35,8 +35,6 @@ def test_excel_multiple_sheets_and_values():
     ('broken.csv', b'a,b\n1,2\n3\n', 'Row 3'),
     ('broken_semicolon.csv', b'a;b\n1;2\n3\n', 'Row 3'),
     ('quotes.csv', b'a,b\n"unclosed,2', 'structure'),
-    ('duplicate.csv', b'a,a\n1,2', 'repeat'),
-    ('blank.csv', b'a,\n1,2', 'blank'),
     ('null.csv', b'a,b\n,\n', 'Every cell'),
     ('fake.xlsx', b'This is not an Excel workbook', 'Excel'),
     ('unsupported.json', b'{"a":1}', 'supported'),

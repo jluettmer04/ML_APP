@@ -16,5 +16,5 @@ for step, filename in zip(STEPS, filenames):
     groups.setdefault(step.group, []).append(page)
 st.session_state.pages = pages
 selected = st.navigation(groups, position="hidden")
-ui.sidebar(pages, selected.url_path)
 selected.run()
+ui.sidebar(pages, selected.url_path)

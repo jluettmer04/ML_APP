@@ -37,3 +37,17 @@ def test_confirmation_is_explicit_and_copies_data():
     assert wf.is_unlocked('inspect') and not wf.is_unlocked('explore')
     wf.set_source('replacement.csv', b'b\n2')
     assert wf.completed == [] and wf.raw_df is None
+
+
+def test_noop_settings_and_types_do_not_clear_work_but_real_changes_do():
+    from src.dataio import ReadOptions, schema_for
+    wf = WorkflowState(); wf.set_source('a.csv', b'a\n1\n2\n3')
+    frame = pd.DataFrame({'a': ['1', '2', '3']}); schema = schema_for(frame)
+    wf.confirm_upload(frame, schema, 'signature', 'Auto')
+    assert not wf.update_upload_options(decimal='Auto')
+    assert not wf.update_upload_schema(schema.copy())
+    assert wf.is_complete('upload') and wf.analysis_df is wf.typed_df
+    wf.trained_results = {'old_model': 'fitted'}
+    assert wf.update_upload_options(decimal='.')
+    assert wf.upload_options.decimal == '.'
+    assert wf.typed_df is None and wf.trained_results == {} and not wf.is_complete('upload')
