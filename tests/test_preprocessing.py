@@ -169,7 +169,7 @@ def test_mock_agent_proposes_each_prepare_input_without_applying():
     from test_agent import Mock,plan
     wf=workflow();wf.typed_df['gender ?']=pd.Categorical(['a','b']*50)
     wf.column_types.loc[len(wf.column_types)]=['gender ?','Category','Category',0,2]
-    proposal={**plan(),'action':'prepare','task':None,'target':None,'event':None,'facts':[],
+    proposal={**plan(),'action':'prepare','task':None,'target':None,'event':None,
       'features':[{'column':r['Column'],'use':r['Use'],'reason':'Sensitive attribute; review fairness before use.' if r['Sensitive'] else 'Review availability at decision time.'} for r in preparation_recommendations(wf) if r['Column']!='result !']}
     class PrepareMock(Mock):
         def create(self,**kwargs):
@@ -181,4 +181,4 @@ def test_mock_agent_proposes_each_prepare_input_without_applying():
     assert 'plan' in result and not wf.prepare_draft and wf.split_indices is None
     apply_proposal(wf,'prepare',result)
     assert wf.prepare_draft['choices']['gender ?'] is False and wf.split_indices is None
-    assert len(client.inputs)==3
+    assert len(client.inputs)==1
