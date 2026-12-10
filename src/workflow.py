@@ -20,8 +20,8 @@ STEPS = (
     Step("prepare", "Prepare", "Model", "tune", "Set aside test data and agree on how to prepare your inputs.", "A split made before any preprocessing"),
     Step("train", "Train & tune", "Model", "model_training", "Find suitable models using repeated checks on the training data.", "Models assessed using cross-validation"),
     Step("compare", "Compare & choose", "Model", "compare_arrows", "Compare validation results and choose one model to take forward.", "One model selected without using the test data"),
-    Step("test", "Final test", "Model", "verified", "Assess your chosen model once on the data held aside.", "A final assessment of the chosen model"),
     Step("cutoff", "Decide cutoff", "Decide", "balance", "Balance the cost of missed outcomes against unnecessary interventions.", "A decision cutoff based on validation predictions, when applicable"),
+    Step("test", "Final test", "Decide", "verified", "Assess your chosen model once on the data held aside.", "A final assessment of the chosen model"),
     Step("predict", "Predict new customers", "Decide", "person_search", "Apply your chosen approach to new cases and review the results.", "Predictions for new cases with decision context"),
     Step("report", "Report", "Report", "description", "Bring your findings, assumptions and limitations into one report.", "A reviewable record of your analysis"),
 )

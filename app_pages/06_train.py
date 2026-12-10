@@ -1,3 +1,2 @@
-from src.ui import placeholder
-
-placeholder("train")
+from src.model_pages import render_train
+render_train()

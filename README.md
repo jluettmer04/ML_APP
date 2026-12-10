@@ -1,6 +1,6 @@
 # FinSight
 
-FinSight guides financial analysts through a machine learning analysis in plain language. This release delivers Upload, Inspect, Explore, Define problem, Prepare and a bounded AI planning agent. Home and all eleven workflow routes exist; Train & tune and later steps remain guarded placeholders. Inspect records explicit data-review decisions; Explore provides descriptive findings and Plotly charts without inventing an outcome.
+FinSight guides financial analysts through a machine learning analysis in plain language. This release delivers Upload, Inspect, Explore, Define problem, Prepare and a bounded AI planning agent. Home and all eleven workflow routes exist; Predict and Report remain guarded placeholders. Inspect records explicit data-review decisions; Explore provides descriptive findings and Plotly charts without inventing an outcome.
 
 ![FinSight Home](docs/screenshots/upload-fixes/home-1440x900.png)
 
@@ -30,8 +30,8 @@ Changing a file, parsing rule or type choice cancels confirmation and discards d
 ## Workflow
 
 - Data: Upload → Inspect → Explore
-- Model: Define problem → Prepare → Train & tune → Compare & choose → Final test
-- Decide: Decide cutoff → Predict new customers
+- Model: Define problem → Prepare → Train & tune → Compare & choose
+- Decide: Decide cutoff → Final test → Predict new customers
 - Report: Report
 
 Every route checks all earlier completion flags. Placeholder pages cannot mark themselves complete. One `WorkflowState` object in session state holds data, metadata and future analysis artifacts.
@@ -123,3 +123,12 @@ Review each proposed input, reserve the split, then confirm the preparation plan
 The stored sklearn Pipeline is **unfitted**: training-median imputation and scaling for numbers; most-frequent imputation and one-hot encoding for categories, tolerating unseen values and pandas nullable/category dtypes. Later training must clone and fit this pipeline inside each cross-validation fold. Revising inputs preserves the reserved split; changing an earlier analysis step shows a reset warning first. Upload caches validation and typed columns, asks about ambiguous decimal marks, supports header-row selection, and asks whether a small set of whole numbers represents category codes. Explore excludes identifiers from defaults/findings and shows an explicitly chosen binary event's rate by group.
 
 Run `pytest -q` for the default suite. The 45,000-row tests are marked slow and excluded by default; run `pytest -m slow` explicitly when needed.
+
+
+## Train, compare, decide, test
+
+Train & tune offers a baseline, logistic regression, pruned CART, random forest and gradient boosting for classification; and a baseline, linear, ridge, lasso, CART and random forest for regression. Each candidate clones the prepared pipeline and uses five training-only CV folds with at most eight settings. Tuning above 10,000 training rows uses a reproducible sample. Binary targets use ROC AUC, multiple classes use balanced accuracy, and regression uses RMSE. Failed models do not stop the others. Compare shows mean CV score and standard error, recommends the simplest model within one standard error of the best, and shows training-only permutation importance.
+
+**Decide cutoff precedes Final test.** Error costs default to 5 for a missed event and 1 for a false alarm. The cutoff minimizes cost on five-fold out-of-fold predictions from all training rows. Fix the model and cutoff before pressing the single-use final assessment button. The chosen pipeline is refitted on all training rows, then assessed on the reserved test rows. The session remembers consumed held-out splits even if later artifacts are reset. Model and cutoff controls lock after test exposure. CV/tuning and cutoff estimates may be optimistic because hyperparameters were selected on the same training data; the final test is the independent check.
+
+Clustering fits K-Means for two through eight groups, shows elbow/silhouette evidence and group profiles, and skips cutoff and supervised testing. `src/results_summary.py` provides JSON-safe aggregate summaries for future agent tools, without estimators, record assignments or raw out-of-fold arrays. Actual categorical group labels are omitted from exported agent summaries.

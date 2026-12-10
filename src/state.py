@@ -30,8 +30,15 @@ class WorkflowState:
     split_indices: Any = None
     preprocessing: Any = None
     trained_results: dict = field(default_factory=dict)
+    train_settings: dict = field(default_factory=dict)
+    compare_draft: str | None = None
+    cutoff_settings: dict = field(default_factory=dict)
+    cutoff_draft: Any = None
     chosen_model: Any = None
     test_result: Any = None
+    test_used_keys: set = field(default_factory=set)
+    decision_lock: str | None = None
+    cutoff_result: Any = None
     cutoff: Any = None
     costs: Any = None
     final_pipeline: Any = None
@@ -92,13 +99,13 @@ class WorkflowState:
             "upload": ["raw_df", "typed_df", "column_types", "accepted_signature", "file_meta"],
             "define": ["problem"],
             "prepare": ["selected_features", "split_indices", "preprocessing"],
-            "train": ["trained_results"], "compare": ["chosen_model"],
-            "test": ["test_result"], "cutoff": ["cutoff", "costs"],
+            "train": ["trained_results"], "compare": ["chosen_model", "compare_draft"],
+            "test": ["test_result"], "cutoff": ["cutoff", "costs", "decision_lock", "cutoff_result", "cutoff_draft", "cutoff_settings"],
             "predict": ["final_pipeline", "predictions"], "report": ["report"],
         }
         for step in STEPS[index:]:
             for name in fields.get(step.key, []):
-                setattr(self, name, {} if name in ("file_meta", "trained_results") else None)
+                setattr(self, name, {} if name in ("file_meta", "trained_results", "cutoff_settings") else None)
 
     def set_source(self, name, data):
         if self.source == {"name": name, "data": data}:

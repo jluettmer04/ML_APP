@@ -1,3 +1,2 @@
-from src.ui import placeholder
-
-placeholder("compare")
+from src.model_pages import render_compare
+render_compare()
