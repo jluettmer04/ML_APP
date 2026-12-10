@@ -1,6 +1,6 @@
 import streamlit as st
 from src import ui
-from src.agent_ui import request, current, proposal, accept, PLAN_REQUEST, TASK_WORDS
+from src.agent_ui import column_guide, request, current, proposal, accept, PLAN_REQUEST, TASK_WORDS
 from src.problem import TASKS, validate_problem
 from src.tools import levels, roles, label_text
 
@@ -77,6 +77,7 @@ def render():
         ui.placeholder('define'); return
     answer = current(wf, 'define')
     ui.header('What do you want to find out?', 'Check the plan below, then confirm it.' if wf.problem_draft else 'Check the suggestion below, then accept it.' if waiting() else 'Type your goal and press Enter, or click Suggest a plan if you are not sure.', 4)
+    column_guide(wf)
     if 'problem_goal_widget' not in st.session_state: st.session_state.problem_goal_widget = wf.problem_goal
     with st.form('goal_form', border=False):
         left, right = st.columns([3.4, 1.2], vertical_alignment='bottom')
