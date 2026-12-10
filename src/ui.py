@@ -32,6 +32,9 @@ def theme():
     [data-testid="stSidebar"] hr {margin: .5rem 0;}
     [data-testid="stSidebarUserContent"] {padding-top: 1.2rem; padding-bottom: 1rem;}
     [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {font-size: .85rem;}
+    .st-key-agent_panel, .st-key-agent_proposal {background: SURFACE; border-radius: 12px; box-shadow: 0 2px 8px rgba(11,31,58,.035);}
+    .st-key-agent_proposal {border-left: 3px solid PRIMARY;}
+    .st-key-agent_ideas {gap: .25rem 1.25rem; align-items: center;}
     .stAppDeployButton {display:none;}
     @media (max-width: 1000px) {
       .st-key-use_cases [data-testid="stHorizontalBlock"], .st-key-kpis [data-testid="stHorizontalBlock"], .st-key-workflow_cards [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}
@@ -97,8 +100,6 @@ def sidebar(pages, active):
             st.text(wf.source["name"])
         else:
             st.caption("No dataset yet · Start with Upload")
-        from src.agent_ui import chat
-        chat(active or 'home')
         st.caption("Educational decision-support tool. Not for automated credit decisions.")
 
 
@@ -152,7 +153,7 @@ def _change_dialog():
 def _restore_widgets():
     reset_upload_widgets()
     for key in list(st.session_state):
-        if key.startswith(('problem_manual_','problem_goal_widget','prepare_','explore_','inspect_','replacement_file_')):
+        if key.startswith(('problem_manual_','agent_manual_','problem_goal_widget','prepare_','explore_','inspect_','replacement_file_')):
             st.session_state.pop(key,None)
 
 

@@ -20,7 +20,4 @@ st.session_state.pages = pages
 selected = st.navigation(groups, position="hidden")
 selected.run()
 ui.sidebar(pages, selected.url_path)
-from src.agent_ui import workspace_answer
-workspace_answer(selected.url_path or 'home')
-
 ui.pending_changes()

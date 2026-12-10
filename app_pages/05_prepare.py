@@ -4,7 +4,6 @@ import pandas as pd
 from src import ui
 from src.state import RANDOM_STATE
 from src.preprocessing import preparation_recommendations,ordered_dates,column_plan
-from src.agent_ui import current,render_answer
 
 wf=st.session_state.wf
 
@@ -27,9 +26,6 @@ def render():
     ui.header('Prepare a fair test of your idea','Choose the inputs, reserve a test sample, and review how the model will handle each column.',5)
     if wf.split_indices is not None:
         st.caption('All rows are available for exploratory clustering; no supervised test sample is reserved.' if wf.problem['task']=='Clustering' else 'Training rows only throughout FinSight. Test rows are locked until Final test; source previews and earlier charts also use training rows.')
-    answer=current(wf,'prepare')
-    if answer:
-        with st.expander('Agent explanation and evidence'):render_answer(answer)
     if wf.is_complete('prepare'):
         st.success('Preparation confirmed. The split is stored and the pipeline is defined, but nothing has been fitted.')
         if st.button('Change preparation plan'):
