@@ -1,0 +1,49 @@
+record_ref,monthly_inflow,balance_ratio,service_channel,review_date,payment_status
+R-0001,2878.0,0.67,Telephone,2026-01-01,On time
+R-0002,8082.0,0.21,Telephone,2026-01-02,On time
+R-0003,7174.0,0.42,Branch,2026-01-03,On time
+R-0004,5535.0,0.09,Branch,2026-01-04,Late
+R-0005,,0.17,Telephone,2026-01-05,Late
+R-0006,8725.0,0.6,Branch,2026-01-06,On time
+R-0007,2853.0,0.65,Telephone,2026-01-07,On time
+R-0008,7499.0,0.82,Branch,2026-01-08,Late
+R-0009,3731.0,0.31,Telephone,2026-01-09,Late
+R-0010,2915.0,0.35,Branch,2026-01-10,On time
+R-0011,6201.0,0.43,Digital,2026-01-11,On time
+R-0012,9614.0,0.2,Digital,2026-01-12,On time
+R-0013,7791.0,0.15,Branch,2026-01-13,On time
+R-0014,7984.0,0.43,Digital,2026-01-14,Late
+R-0015,7652.0,0.23,Digital,2026-01-15,On time
+R-0016,8174.0,0.59,Telephone,2026-01-16,On time
+R-0017,6100.0,0.4,Telephone,2026-01-17,On time
+R-0018,,0.72,Digital,2026-01-18,On time
+R-0019,8582.0,0.61,Digital,2026-01-19,On time
+R-0020,5622.0,0.3,Digital,2026-01-20,Late
+R-0021,6002.0,0.72,Digital,2026-01-21,Late
+R-0022,5018.0,0.69,Telephone,2026-01-22,On time
+R-0023,3587.0,0.36,Branch,2026-01-23,On time
+R-0024,9243.0,0.28,Branch,2026-01-24,On time
+R-0025,8139.0,0.6,Digital,2026-01-25,On time
+R-0026,7093.0,0.16,Branch,2026-01-26,On time
+R-0027,5258.0,0.21,Branch,2026-01-27,On time
+R-0028,8452.0,0.06,Branch,2026-01-28,On time
+R-0029,6345.0,0.68,Telephone,2026-01-29,On time
+R-0030,5569.0,0.58,Telephone,2026-01-30,On time
+R-0031,5623.0,0.61,Telephone,2026-01-31,On time
+R-0032,3927.0,0.67,Digital,2026-02-01,On time
+R-0033,2900.0,0.42,Telephone,2026-02-02,On time
+R-0034,,0.5,Branch,2026-02-03,On time
+R-0035,8947.0,0.16,Telephone,2026-02-04,On time
+R-0036,2685.0,0.14,Digital,2026-02-05,Late
+R-0037,8723.0,0.58,Telephone,2026-02-06,On time
+R-0038,8489.0,0.43,Branch,2026-02-07,On time
+R-0039,4303.0,0.5,Digital,2026-02-08,On time
+R-0040,7000.0,0.66,Telephone,2026-02-09,On time
+R-0041,3455.0,0.56,Digital,2026-02-10,Late
+R-0042,7961.0,0.49,Digital,2026-02-11,On time
+R-0043,7523.0,0.5,Branch,2026-02-12,Late
+R-0044,4894.0,0.29,Digital,2026-02-13,On time
+R-0045,2716.0,0.07,Branch,2026-02-14,On time
+R-0046,9577.0,0.4,Branch,2026-02-15,On time
+R-0047,5587.0,0.22,Telephone,2026-02-16,Late
+R-0048,8987.0,0.38,Digital,2026-02-17,On time

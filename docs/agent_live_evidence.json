@@ -1,0 +1,511 @@
+[
+  {
+    "case": 1,
+    "goal": "Predict next-cycle ⚑ and focus on the less common event.",
+    "answer": {
+      "plan": {
+        "suggestion": "Define a binary classification problem with the next-cycle arrow column as the target and treat the less common anonymous event as the positive class to forecast.",
+        "reason": [
+          "The dataset has a binary outcome with an imbalanced split, which supports a supervised classification setup rather than clustering or regression.",
+          "The checked comparisons show only small separation between outcome groups for the available predictors, so a target definition is reasonable before feature selection."
+        ],
+        "answer": "Define a binary classification problem for next-cycle arrow and confirm locally which anonymous class token is the less common event before modeling.",
+        "action": "problem",
+        "task": "Classification",
+        "target": "next-cycle ⚑",
+        "event": "class_2",
+        "leakage": [],
+        "inspect_columns": [],
+        "remove_duplicates": false,
+        "facts": [
+          {
+            "tool_index": 0,
+            "path": "columns/3"
+          },
+          {
+            "tool_index": 0,
+            "path": "columns/3/classes/0/count"
+          },
+          {
+            "tool_index": 0,
+            "path": "columns/3/classes/1/count"
+          },
+          {
+            "tool_index": 1,
+            "path": "groups/0/mean"
+          },
+          {
+            "tool_index": 1,
+            "path": "groups/1/mean"
+          },
+          {
+            "tool_index": 2,
+            "path": "groups/0/mean"
+          },
+          {
+            "tool_index": 2,
+            "path": "groups/1/mean"
+          }
+        ],
+        "sql": null
+      },
+      "facts": [
+        {
+          "tool": "dataset_profile",
+          "path": "columns/3",
+          "value": {
+            "column": "next-cycle ⚑",
+            "type": "Category",
+            "populated": 120,
+            "missing": 0,
+            "distinct": 2,
+            "classes": [
+              {
+                "token": "class_1",
+                "count": 96
+              },
+              {
+                "token": "class_2",
+                "count": 24
+              }
+            ]
+          }
+        },
+        {
+          "tool": "dataset_profile",
+          "path": "columns/3/classes/0/count",
+          "value": 96
+        },
+        {
+          "tool": "dataset_profile",
+          "path": "columns/3/classes/1/count",
+          "value": 24
+        },
+        {
+          "tool": "compare_by_outcome",
+          "path": "groups/0/mean",
+          "value": 4949.702681770152
+        },
+        {
+          "tool": "compare_by_outcome",
+          "path": "groups/1/mean",
+          "value": 4959.581719369792
+        },
+        {
+          "tool": "compare_by_outcome",
+          "path": "groups/0/mean",
+          "value": 0.4000874931953265
+        },
+        {
+          "tool": "compare_by_outcome",
+          "path": "groups/1/mean",
+          "value": 0.40985096265787496
+        }
+      ],
+      "trace": [
+        {
+          "tool": "dataset_profile",
+          "result": {
+            "rows": 120,
+            "columns": [
+              {
+                "column": "in-flow / q7",
+                "type": "Number",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 120,
+                "mean": 4951.67848929008,
+                "median": 4973.309172603784,
+                "std": 627.91046435552,
+                "classes": []
+              },
+              {
+                "column": "area::Ω",
+                "type": "Category",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 3,
+                "classes": [
+                  {
+                    "token": "class_1",
+                    "count": 47
+                  },
+                  {
+                    "token": "class_2",
+                    "count": 37
+                  },
+                  {
+                    "token": "class_3",
+                    "count": 36
+                  }
+                ]
+              },
+              {
+                "column": "burden [%]?",
+                "type": "Number",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 120,
+                "mean": 0.4020401870878362,
+                "median": 0.3954794313618467,
+                "std": 0.22726763223652563,
+                "classes": []
+              },
+              {
+                "column": "next-cycle ⚑",
+                "type": "Category",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 2,
+                "classes": [
+                  {
+                    "token": "class_1",
+                    "count": 96
+                  },
+                  {
+                    "token": "class_2",
+                    "count": 24
+                  }
+                ]
+              }
+            ],
+            "category_values": "Anonymous tokens; the analyst must confirm the event locally."
+          }
+        },
+        {
+          "tool": "compare_by_outcome",
+          "result": {
+            "outcome": "next-cycle ⚑",
+            "column": "in-flow / q7",
+            "groups": [
+              {
+                "group": "class_1",
+                "rows": 96,
+                "missing": 0,
+                "mean": 4949.702681770152
+              },
+              {
+                "group": "class_2",
+                "rows": 24,
+                "missing": 0,
+                "mean": 4959.581719369792
+              }
+            ]
+          }
+        },
+        {
+          "tool": "compare_by_outcome",
+          "result": {
+            "outcome": "next-cycle ⚑",
+            "column": "burden [%]?",
+            "groups": [
+              {
+                "group": "class_1",
+                "rows": 96,
+                "missing": 0,
+                "mean": 0.4000874931953265
+              },
+              {
+                "group": "class_2",
+                "rows": 24,
+                "missing": 0,
+                "mean": 0.40985096265787496
+              }
+            ]
+          }
+        }
+      ],
+      "validation_errors": [],
+      "notice": null
+    }
+  },
+  {
+    "case": 2,
+    "goal": "Estimate settlement € / future from the other available fields.",
+    "answer": {
+      "plan": {
+        "suggestion": "Use regression for the numeric settlement future target, with the remaining measured fields as candidate predictors.",
+        "reason": [
+          "The requested outcome is numeric and the dataset profile shows it is populated with many unique values, so a regression framing is supported by the metadata.",
+          "The measured associations with the outcome are weak, so this should be treated as exploratory rather than as a strong predictive claim."
+        ],
+        "answer": "Proceed with regression for the settlement future target, pending analyst confirmation of the event meaning locally.",
+        "action": "problem",
+        "task": "Regression",
+        "target": "settlement € / future",
+        "event": null,
+        "leakage": [],
+        "inspect_columns": [],
+        "remove_duplicates": false,
+        "facts": [
+          {
+            "tool_index": 0,
+            "path": "columns/3/type"
+          },
+          {
+            "tool_index": 0,
+            "path": "columns/3/distinct"
+          },
+          {
+            "tool_index": 2,
+            "path": "pairs/0/correlation"
+          },
+          {
+            "tool_index": 2,
+            "path": "pairs/1/correlation"
+          }
+        ],
+        "sql": null
+      },
+      "facts": [
+        {
+          "tool": "dataset_profile",
+          "path": "columns/3/type",
+          "value": "Number"
+        },
+        {
+          "tool": "dataset_profile",
+          "path": "columns/3/distinct",
+          "value": 120
+        },
+        {
+          "tool": "correlations",
+          "path": "pairs/0/correlation",
+          "value": 0.05624227523508752
+        },
+        {
+          "tool": "correlations",
+          "path": "pairs/1/correlation",
+          "value": 0.013849798818547825
+        }
+      ],
+      "trace": [
+        {
+          "tool": "dataset_profile",
+          "result": {
+            "rows": 120,
+            "columns": [
+              {
+                "column": "in-flow / q7",
+                "type": "Number",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 120,
+                "mean": 4951.67848929008,
+                "median": 4973.309172603784,
+                "std": 627.91046435552,
+                "classes": []
+              },
+              {
+                "column": "area::Ω",
+                "type": "Category",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 3,
+                "classes": [
+                  {
+                    "token": "class_1",
+                    "count": 47
+                  },
+                  {
+                    "token": "class_2",
+                    "count": 37
+                  },
+                  {
+                    "token": "class_3",
+                    "count": 36
+                  }
+                ]
+              },
+              {
+                "column": "burden [%]?",
+                "type": "Number",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 120,
+                "mean": 0.4020401870878362,
+                "median": 0.3954794313618467,
+                "std": 0.22726763223652563,
+                "classes": []
+              },
+              {
+                "column": "settlement € / future",
+                "type": "Number",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 120,
+                "mean": 17935.787435071692,
+                "median": 17874.078870881167,
+                "std": 2099.449219529472,
+                "classes": []
+              }
+            ],
+            "category_values": "Anonymous tokens; the analyst must confirm the event locally."
+          }
+        },
+        {
+          "tool": "column_profile",
+          "result": {
+            "column": "settlement € / future",
+            "type": "Number",
+            "populated": 120,
+            "missing": 0,
+            "distinct": 120,
+            "mean": 17935.787435071692,
+            "median": 17874.078870881167,
+            "std": 2099.449219529472,
+            "classes": []
+          }
+        },
+        {
+          "tool": "correlations",
+          "result": {
+            "pairs": [
+              {
+                "first": "burden [%]?",
+                "second": "settlement € / future",
+                "correlation": 0.05624227523508752
+              },
+              {
+                "first": "in-flow / q7",
+                "second": "settlement € / future",
+                "correlation": 0.013849798818547825
+              },
+              {
+                "first": "in-flow / q7",
+                "second": "burden [%]?",
+                "correlation": -0.0063891059632594045
+              }
+            ]
+          }
+        }
+      ],
+      "validation_errors": [],
+      "notice": null
+    }
+  },
+  {
+    "case": 3,
+    "goal": "Group these records by similarity; there is no outcome to predict.",
+    "answer": {
+      "plan": {
+        "suggestion": "Proceed with clustering on the available numeric axes because the dataset contains no outcome field and the schema supports similarity grouping rather than prediction.",
+        "reason": [
+          "The profile shows numeric inputs that are fully populated and uniquely valued, so the structure supports similarity grouping rather than prediction.",
+          "There is no outcome column to define a supervised target, and the available schema evidence does not indicate any obvious identifier or post-outcome field."
+        ],
+        "answer": "Clustering",
+        "action": "problem",
+        "task": "Clustering",
+        "target": null,
+        "event": null,
+        "leakage": [],
+        "inspect_columns": [],
+        "remove_duplicates": false,
+        "facts": [
+          {
+            "tool_index": 0,
+            "path": "columns"
+          },
+          {
+            "tool_index": 0,
+            "path": "rows"
+          }
+        ],
+        "sql": null
+      },
+      "facts": [
+        {
+          "tool": "dataset_profile",
+          "path": "columns",
+          "value": [
+            {
+              "column": "axis α / signal",
+              "type": "Number",
+              "populated": 120,
+              "missing": 0,
+              "distinct": 120,
+              "mean": -0.11119239721860179,
+              "median": -0.15059404289379105,
+              "std": 1.0073841002191357,
+              "classes": []
+            },
+            {
+              "column": "axis β ?",
+              "type": "Number",
+              "populated": 120,
+              "missing": 0,
+              "distinct": 120,
+              "mean": -0.07433059719982786,
+              "median": -0.015604809136371335,
+              "std": 1.0397773708764617,
+              "classes": []
+            },
+            {
+              "column": "axis γ #",
+              "type": "Number",
+              "populated": 120,
+              "missing": 0,
+              "distinct": 120,
+              "mean": -0.04141386726898775,
+              "median": 0.011749309846645779,
+              "std": 0.982065752421715,
+              "classes": []
+            }
+          ]
+        },
+        {
+          "tool": "dataset_profile",
+          "path": "rows",
+          "value": 120
+        }
+      ],
+      "trace": [
+        {
+          "tool": "dataset_profile",
+          "result": {
+            "rows": 120,
+            "columns": [
+              {
+                "column": "axis α / signal",
+                "type": "Number",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 120,
+                "mean": -0.11119239721860179,
+                "median": -0.15059404289379105,
+                "std": 1.0073841002191357,
+                "classes": []
+              },
+              {
+                "column": "axis β ?",
+                "type": "Number",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 120,
+                "mean": -0.07433059719982786,
+                "median": -0.015604809136371335,
+                "std": 1.0397773708764617,
+                "classes": []
+              },
+              {
+                "column": "axis γ #",
+                "type": "Number",
+                "populated": 120,
+                "missing": 0,
+                "distinct": 120,
+                "mean": -0.04141386726898775,
+                "median": 0.011749309846645779,
+                "std": 0.982065752421715,
+                "classes": []
+              }
+            ],
+            "category_values": "Anonymous tokens; the analyst must confirm the event locally."
+          }
+        }
+      ],
+      "validation_errors": [],
+      "notice": null
+    }
+  }
+]
