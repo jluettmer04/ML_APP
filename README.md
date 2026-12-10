@@ -1,6 +1,6 @@
 # FinSight
 
-FinSight guides financial analysts through a machine learning analysis in plain language. This release delivers the app skeleton and a complete Upload page. Home and all eleven workflow routes exist; Inspect and later steps are guarded placeholders, with no simulated analysis or model results.
+FinSight guides financial analysts through a machine learning analysis in plain language. This release delivers Upload, Inspect and Explore. Home and all eleven workflow routes exist; Define problem and later steps remain guarded placeholders. Inspect records explicit data-review decisions; Explore provides descriptive findings and Plotly charts without inventing an outcome.
 
 ![FinSight Home](docs/screenshots/upload-fixes/home-1440x900.png)
 
@@ -23,7 +23,7 @@ Open the URL printed by Streamlit. For Streamlit Community Cloud, select this re
 2. Review the row count, column count, empty-cell percentage and repeated rows.
 3. Review **Data preview**. Open **Column types** or **Reading and data notes** for more detail. Column names and values come from the file; no outcome or categories are preselected.
 4. Correct **Use as** in Column types if a suggested type is wrong. For parsing issues, expand **File settings** to override separator, encoding, decimal mark, worksheet or missing-value tokens.
-5. Select **Use this dataset** once to confirm and open the existing Inspect placeholder. Later steps remain locked. If date order is ambiguous, choose Month first or Day first in Column types before confirming.
+5. Select **Use this dataset** once to confirm and open Inspect. Review issues, explicitly keep or exclude columns and keep or remove duplicate rows, then confirm to open Explore. Later steps stay gated. If date order is ambiguous, choose Month first or Day first in Column types before confirming.
 
 Changing a file, parsing rule or type choice cancels confirmation and discards downstream artifacts. Returning to a page preserves all settings, types, date choices and confirmed work. **Replace file** opens a chooser and keeps the current dataset until a replacement is selected. New files start with automatic settings. The sidebar reflects changes in the same run.
 
@@ -87,3 +87,9 @@ The course loan dataset and the other real sample datasets are not included. The
 `docs/REQUIREMENTS.md` is checked at every phase boundary and takes precedence over `docs/SPEC.md`; explicit user instructions take precedence over both.
 
 Educational decision support only. FinSight must not make automated credit decisions.
+
+## Inspect and Explore
+
+Inspect lists actual issues by severity and preserves the original table. Nothing is imputed. Decisions are stored in WorkflowState and applied to a separate analysis view only on confirmation. Explore starts with calculated findings, provides distributions and automatic relationship charts, and requires an explicit outcome choice. Correlations show at most 15 ranked numeric columns; scatter plots show at most 5,000 reproducibly sampled populated pairs. Charts limit categorical displays to the 20 largest groups and disclose that limit. No chart implies causation.
+
+The notebook was read for reference and was not copied into the repository. See [phase validation](docs/data_pages_review.md). Run `python scripts/data_pages_check.py` against the running app for the two-page browser walkthrough and 1440×900 captures.

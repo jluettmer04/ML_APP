@@ -33,6 +33,10 @@ class WorkflowState:
     predictions: Any = None
     report: Any = None
     chat_history: list = field(default_factory=list)
+    inspect_decisions: dict = field(default_factory=dict)
+    duplicate_decision: str = 'Keep'
+    inspect_reviewed: bool = False
+    explore_settings: dict = field(default_factory=dict)
 
     def is_complete(self, key):
         return key in self.completed
@@ -48,6 +52,12 @@ class WorkflowState:
         """Clear this step and all successors; retain only earlier artifacts."""
         index = next(i for i, s in enumerate(STEPS) if s.key == key)
         self.completed = [s.key for s in STEPS[:index] if s.key in self.completed]
+        if index == 0:
+            self.inspect_decisions = {}
+            self.duplicate_decision = 'Keep'
+            self.inspect_reviewed = False
+        if index <= 1:
+            self.explore_settings = {}
         fields = {
             "upload": ["raw_df", "typed_df", "column_types", "accepted_signature", "file_meta"],
             "define": ["problem"],
@@ -102,7 +112,31 @@ class WorkflowState:
         """All later analysis must obtain its data here, never from raw_df."""
         if self.typed_df is None:
             raise ValueError("Confirm a dataset before starting an analysis.")
-        return self.typed_df
+        from src.eda import reviewed_frame
+        return reviewed_frame(self.typed_df, self.inspect_decisions, self.duplicate_decision) if self.inspect_reviewed else self.typed_df
+
+    def decide_inspect(self, key, choice):
+        old = self.duplicate_decision if key == 'duplicates' else self.inspect_decisions.get(key, 'Keep')
+        if old == choice:
+            return
+        self.invalidate_from('inspect')
+        if key == 'duplicates':
+            self.duplicate_decision = choice
+        else:
+            self.inspect_decisions[key] = choice
+        self.inspect_reviewed = False
+
+    def complete(self, key):
+        if not self.is_unlocked(key):
+            raise ValueError('Complete the previous steps first.')
+        if key == 'inspect':
+            from src.eda import reviewed_frame
+            view = reviewed_frame(self.typed_df, self.inspect_decisions, self.duplicate_decision)
+            if view.empty or not len(view.columns):
+                raise ValueError('Keep at least one column and one row.')
+            self.inspect_reviewed = True
+        if key not in self.completed:
+            self.completed.append(key)
 
     def confirm_upload(self, frame, schema, signature, decimal):
         typed = build_typed_frame(frame, schema, decimal, self.date_orders)

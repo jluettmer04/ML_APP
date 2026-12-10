@@ -33,7 +33,7 @@ def replace(page, name, data):
 
 def use(page):
     page.get_by_role('button', name='Use this dataset', exact=True).click()
-    expect(page.get_by_role('heading', name='Inspect', exact=True)).to_be_visible()
+    expect(page.get_by_role('heading', name='Can I trust this data?', exact=True)).to_be_visible()
     expect(page.get_by_test_id('stSidebar').get_by_text('1 of 11 steps complete', exact=True)).to_be_visible()
 
 

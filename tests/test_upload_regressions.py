@@ -109,7 +109,7 @@ def test_ambiguous_date_ui_blocks_confirmation_and_preserves_choice():
     at.selectbox(key=key).select('Day first').run()
     assert not next(b for b in at.button if b.label == 'Use this dataset').disabled
     next(b for b in at.button if b.label == 'Use this dataset').click().run()
-    assert at.title[0].value == 'Inspect'
+    assert at.title[0].value == 'Can I trust this data?'
     assert at.session_state.wf.analysis_df.when.iloc[0] == pd.Timestamp('2024-02-01')
     at.switch_page('app_pages/00_home.py').run()
     at.switch_page('app_pages/01_upload.py').run()

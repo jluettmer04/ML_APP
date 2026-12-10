@@ -32,8 +32,7 @@ def test_upload_confirm_and_unlocked_placeholder():
     next(b for b in at.button if b.label == 'Use this dataset').click().run()
     assert not at.exception
     assert at.session_state.wf.completed == ['upload']
-    assert at.title[0].value == 'Inspect'
-    assert any('Ready for the next build' in h.value for h in at.subheader)
+    assert at.title[0].value == 'Can I trust this data?'
     assert at.session_state.wf.completed == ['upload']
 
 

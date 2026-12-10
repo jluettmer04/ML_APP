@@ -1,6 +1,6 @@
 # FinSight working rules
 
-- Follow docs/REQUIREMENTS.md before docs/SPEC.md and check it at every phase end. The user's explicit task scope takes precedence. This release covers the skeleton and Upload only; later workflow steps stay placeholders.
+- Follow docs/REQUIREMENTS.md before docs/SPEC.md and check it at every phase end. The user's explicit task scope takes precedence. The current release covers Upload, Inspect and Explore; later workflow steps stay placeholders.
 - Work on a feature branch, never main. Never commit secrets or private data.
 - Use one WorkflowState in st.session_state["wf"]. Guard every workflow page and invalidate all downstream artifacts after upstream edits.
 - Store every page's durable settings and draft choices in WorkflowState. Restore transient widgets from that object after navigation. Rendering or restoring a page must never invalidate work; compare values and invalidate only for an actual user change. Render the sidebar from the latest state in the same run.
