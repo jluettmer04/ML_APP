@@ -215,6 +215,15 @@ def test_accepting_a_plan_from_the_chat_fills_in_the_goal(monkeypatch):
     confirm.click().run(); assert at.session_state.wf.is_complete('define')
 
 
+def test_a_plan_can_be_suggested_without_a_goal(monkeypatch):
+    client = Mock(); monkeypatch.setattr('src.agent.configured_client', lambda: (client, 'm'))
+    wf = state(); wf.complete('inspect'); wf.complete('explore'); at = app(wf); at.switch_page('app_pages/04_problem.py').run()
+    at.button(key='agent_plan_define').click().run(); assert not at.exception
+    assert 'no goal yet' in str(client.inputs[0]) and at.text_input(key='problem_goal_widget').value == 'Predict who will finish'
+    assert at.session_state.wf.problem_draft['target'] == 'finish?' and not at.session_state.wf.is_complete('define')
+    next(b for b in at.button if b.label == 'Confirm and continue').click().run(); assert at.session_state.wf.is_complete('define')
+
+
 def test_chat_on_the_page(monkeypatch):
     client = Mock(guide('There are 30 rows.'), first=[sql('SELECT "zone odd", COUNT(*) AS n FROM dataset GROUP BY 1', 'bar', 'zone odd', 'n')]); monkeypatch.setattr('src.agent.configured_client', lambda: (client, 'm'))
     wf = state(); wf.complete('inspect'); at = app(wf); at.switch_page('app_pages/03_explore.py').run(); assert not at.exception and not client.inputs
