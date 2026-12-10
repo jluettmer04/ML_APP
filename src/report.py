@@ -48,7 +48,7 @@ def facts(wf):
         base = good.get('baseline', {}).get('mean'); out['beats_baseline'] = None if base is None or wf.chosen_model == 'baseline' else (record['mean'] < base if lower else record['mean'] > base)
     from src.evaluation import all_measures
     out['measures'] = all_measures(result) if result.get('metric') and not result.get('failed') else []
-    out['setting'] = None
+    out['setting'] = None; out['folds'] = record.get('folds', 5)
     if record.get('params'):
         from src.explain import setting_text
         out['setting'] = setting_text(record['params'])
@@ -104,7 +104,7 @@ def sections(f):
     out.append(('The data', data))
     if f['models']:
         name = METRICS.get(f['metric'], f['metric']); r = f['result']
-        out.append(('The model', [f"{f['model']} was chosen from {len(f['models'])} candidates, each checked five times on different parts of the training data.", f'Measure: {name}.'] + ([f"Training check {number(r['cv_mean'])}, final test {number(r['score'])}."] if r.get('score') is not None else [])))
+        out.append(('The model', [f"{f['model']} was chosen from {len(f['models'])} candidates, each checked {f.get('folds', 5)} times on different parts of the training data.", f'Measure: {name}.'] + ([f"Training check {number(r['cv_mean'])}, final test {number(r['score'])}."] if r.get('score') is not None else [])))
         if f.get('setting'): out[-1][1].append(f"Best setting found by tuning: {f['setting']}.")
         if f['kind'] == 'multiclass' and 'f1' in r: out[-1][1].append(f"Accuracy on the test records: {r['accuracy']:.0%}. Average F1 score: {r['f1']:.2f}.")
     if f['cutoff'] is not None and f['impact']:
