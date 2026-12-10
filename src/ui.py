@@ -38,7 +38,7 @@ def theme():
     .st-key-home_hero h1 {font-size: 2.5rem;}
     .st-key-use_cases, .st-key-workflow_cards {margin-top: .5rem;}
     .st-key-workflow_cards h3 {font-size: 1.1rem; padding-top: 0;}
-    .st-key-workflow_cards ul {padding-left: 1.2rem;}
+    .st-key-workflow_cards ul, .st-key-workflow_cards ol {padding-left: 1.2rem;}
     [data-testid="stSidebarUserContent"] {padding-top: 0; padding-bottom: 1.5rem;}
     [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap: 0;}
     [data-testid="stSidebar"] h2 {font-size: 1.4rem; padding: 0;}
