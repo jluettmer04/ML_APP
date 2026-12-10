@@ -9,7 +9,9 @@ wf = st.session_state.wf
 
 def ask_plan():
     """The agent fills in the plan. Nothing counts until the user confirms it at the bottom."""
-    answer = request(wf, 'define', PLAN_REQUEST['define'] + ' Goal: ' + wf.problem_goal, chat=False)
+    goal = wf.problem_goal.strip()
+    ask = ' Goal: ' + goal if goal else ' The user has no goal yet. Choose the most useful question this data can answer for a financial analyst and propose it with the action problem.'
+    answer = request(wf, 'define', PLAN_REQUEST['define'] + ask, chat=False)
     plan = answer.get('plan')
     if plan and plan['action'] == 'problem' and not answer.get('validation_errors'):
         try: accept(wf, 'define', answer)
@@ -61,7 +63,7 @@ def confirm(proposed):
     errors = validate_problem(wf, proposed)
     if wf.problem_draft:
         for error in errors: st.warning(error)
-    hint = 'Complete the plan first.' if wf.problem_draft else 'Accept the suggestion first.' if waiting() else 'Type your goal above and press Enter.'
+    hint = 'Complete the plan first.' if wf.problem_draft else 'Accept the suggestion first.' if waiting() else 'Type a goal or click Suggest a plan.'
     if ui.next_button('define', 'Confirm and continue', disabled=bool(errors), hint=hint):
         if not wf.problem_goal.strip(): wf.problem_goal = TASK_WORDS[proposed['task']] + (f": {proposed['target']}" if proposed['target'] else '')
         if wf.problem and any(wf.problem.get(k) != v for k, v in proposed.items()):
@@ -74,7 +76,7 @@ def render():
     if not wf.is_unlocked('define'):
         ui.placeholder('define'); return
     answer = current(wf, 'define')
-    ui.header('What do you want to find out?', 'Check the plan below, then confirm it.' if wf.problem_draft else 'Check the suggestion below, then accept it.' if waiting() else 'Type your goal and press Enter. FinSight makes the plan for you.', 4)
+    ui.header('What do you want to find out?', 'Check the plan below, then confirm it.' if wf.problem_draft else 'Check the suggestion below, then accept it.' if waiting() else 'Type your goal and press Enter, or click Suggest a plan if you are not sure.', 4)
     if 'problem_goal_widget' not in st.session_state: st.session_state.problem_goal_widget = wf.problem_goal
     with st.form('goal_form', border=False):
         left, right = st.columns([3.4, 1.2], vertical_alignment='bottom')
@@ -82,8 +84,7 @@ def render():
         sent = right.form_submit_button('Suggest a plan' if not wf.problem_draft else 'Suggest again', key='agent_plan_define', icon=':material/auto_awesome:', type='secondary' if wf.problem_draft else 'primary', width='stretch')
     if sent:
         goal = goal.strip()
-        if not goal: st.info('Type your goal in one sentence first.')
-        elif goal == wf.problem_goal: st.session_state.define_ask = True
+        if goal == wf.problem_goal: st.session_state.define_ask = True
         else: ui.apply_change('define', lambda: save_goal(goal))
     if st.session_state.pop('define_ask', False): ask_plan()
     proposal(wf, 'define')
