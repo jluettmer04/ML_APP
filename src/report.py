@@ -46,6 +46,12 @@ def facts(wf):
         from src.training import too_good
         out['too_good'] = too_good(wf, wf.chosen_model)
         base = good.get('baseline', {}).get('mean'); out['beats_baseline'] = None if base is None or wf.chosen_model == 'baseline' else (record['mean'] < base if lower else record['mean'] > base)
+    from src.evaluation import all_measures
+    out['measures'] = all_measures(result) if result.get('metric') and not result.get('failed') else []
+    out['setting'] = None
+    if record.get('params'):
+        from src.explain import setting_text
+        out['setting'] = setting_text(record['params'])
     done = wf.predictions if isinstance(wf.predictions, dict) else {}
     batch = done.get('batch')
     if batch:
@@ -99,6 +105,7 @@ def sections(f):
     if f['models']:
         name = METRICS.get(f['metric'], f['metric']); r = f['result']
         out.append(('The model', [f"{f['model']} was chosen from {len(f['models'])} candidates, each checked five times on different parts of the training data.", f'Measure: {name}.'] + ([f"Training check {number(r['cv_mean'])}, final test {number(r['score'])}."] if r.get('score') is not None else [])))
+        if f.get('setting'): out[-1][1].append(f"Best setting found by tuning: {f['setting']}.")
         if f['kind'] == 'multiclass' and 'f1' in r: out[-1][1].append(f"Accuracy on the test records: {r['accuracy']:.0%}. Average F1 score: {r['f1']:.2f}.")
     if f['cutoff'] is not None and f['impact']:
         c = f['result']['chosen_cutoff']
@@ -130,6 +137,8 @@ def to_html(f):
         if name == 'The model': parts.append(bars([(m['label'], m['mean'], number(m['mean']), m['chosen']) for m in f['models']]))
         if name == 'The decision rule':
             i = f['impact']; parts.append('<div class="scroll"><table><tr><th>On the test records</th><th class="n">Found</th><th class="n">Missed</th><th class="n">False alarms</th><th class="n">Cost</th></tr>' + ''.join(f'<tr><td>{n}</td><td class="n">{r["caught"]:,}</td><td class="n">{r["missed"]:,}</td><td class="n">{r["alarms"]:,}</td><td class="n">{r["cost"]:,.0f}</td></tr>' for n, r in [('Your rule', i['chosen']), ('Usual cutoff 0.5', i['standard'])]) + '</table></div>')
+    if f.get('measures'):
+        parts.append('<h2>All measures on the test records</h2><div class="scroll"><table><tr><th>Measure</th><th class="n">Result</th><th>What it means</th></tr>' + ''.join(f'<tr><td>{e(n)}</td><td class="n">{e(v)}</td><td>{e(m)}</td></tr>' for n, v, m in f['measures']) + '</table></div>')
     if f['factors']:
         parts.append('<h2>What matters most</h2><p>How much worse the model gets when this column is scrambled.</p>' + bars([(r['Column'], r['Importance'], number(r['Importance']), True) for r in f['factors']]))
     if f['kind'] == 'clustering':

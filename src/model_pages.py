@@ -5,9 +5,10 @@ import plotly.express as px
 from src import ui
 from src.eda import style,COLORS
 from src.models import registry
-from src.training import train_models,leaderboard,recommend,choose_model,importance,cluster_profiles,training_data,scoreboard,too_good,over_time
+from src.training import train_models,leaderboard,recommend,choose_model,importance,cluster_profiles,training_data,scoreboard,too_good,over_time,measures_table,available_measures,chosen_measure,LOWER
 from src.decision import cutoff_analysis,confirm_cutoff
-from src.evaluation import final_test,test_was_used
+from src.evaluation import final_test,test_was_used,all_measures,class_measures
+from src.explain import SETTINGS,TUNING,DECIDES,setting_text,tuning_table,coefficients,tree_rules
 from src.agent_ui import text
 from src.report import number
 
@@ -15,19 +16,57 @@ from src.report import number
 SCORES={'ROC AUC':'ROC AUC, where 0.5 is guessing and 1.0 is perfect','Balanced accuracy':'balanced accuracy, higher is better','RMSE':'typical error (RMSE), lower is better'}
 
 
-def score_table(wf,best=None):
-    table=scoreboard(wf,best)
+MEANING={'ROC AUC':'How well the model ranks cases. 0.5 is guessing, 1 is perfect.','Accuracy':'Share of correct answers. Misleading when one outcome is rare.','Precision':'Of the flagged records, how many are really cases. Choose this when false alarms are expensive.','Recall':'Of all real cases, how many are found. Choose this when missing a case is expensive.','F1 score':'Balance between precision and recall.','Log loss':'How wrong the stated chances are. Lower is better.','Balanced accuracy':'Average recall over all categories.','RMSE':'Typical error, large misses count more. Lower is better.','MAE':'Average error in the unit of the outcome. Lower is better.','MSE':'Average squared error. Lower is better.','R²':'Share of the differences the model explains. 1 is perfect.'}
+
+
+def score_table(wf,best=None,measure=None):
+    table=measures_table(wf,best,measure)
     if table.empty:return
-    big=table.iloc[:,1].abs().max()>=1000
-    if big:table=table.round(0)
-    st.dataframe(table,hide_index=True,width='stretch',column_config={c:st.column_config.NumberColumn(format='localized' if big else '%.3f') for c in table.columns[1:]})
+    # The same number style everywhere, whatever language the browser uses.
+    shown={c:'{:,.0f}' if table[c].abs().max()>=1000 else '{:,.3f}' for c in table.columns[1:]}
+    config={c:st.column_config.NumberColumn(help=MEANING.get(c)) for c in shown}
+    st.dataframe(table.style.format(shown),hide_index=True,width='stretch',column_config=config)
 
 
-def score_chart(wf,best):
+def measures_view(result):
+    rows=all_measures(result)
+    if not rows:return
+    st.markdown('**All measures on the test records**')
+    st.dataframe(pd.DataFrame(rows,columns=['Measure','Result','What it means']),hide_index=True,width='stretch',height=36*(len(rows)+1)+4,column_config={'Measure':st.column_config.TextColumn(width=125),'Result':st.column_config.TextColumn(width=85),'What it means':st.column_config.TextColumn(width='large')})
+
+
+def tuning_view(wf,key):
+    record=wf.trained_results[key];steps=record.get('tuning') or []
+    st.write(TUNING.get(key,'')+' FinSight tried every setting in the same five checks and kept the best one.' if len(steps)>1 else TUNING.get(key,''))
+    if len(steps)>1:
+        metric=record['metric'];table=pd.DataFrame([{'Setting':setting_text(s['params']),'Score':s['mean'],'Error':s['se'],'Choice':'Best' if s['best'] else 'Tried'} for s in steps])
+        fig=px.scatter(table,x='Score',y='Setting',error_x='Error',color='Choice',color_discrete_map={'Best':COLORS[0],'Tried':'#94A3B8'},category_orders={'Setting':table.Setting.tolist()})
+        fig.update_traces(marker_size=11);style(fig).update_layout(height=110+32*len(table),margin=dict(l=20,r=30,t=20,b=20),legend=dict(orientation='h',yanchor='bottom',y=1.02,x=0))
+        fig.update_yaxes(title=None);fig.update_xaxes(title=metric+(' · lower is better' if metric in LOWER else ' · higher is better'))
+        st.plotly_chart(fig,width='stretch',key='tuning_chart',config={'displayModeBar':False})
+    st.markdown('**Best settings of all models**');st.dataframe(tuning_table(wf),hide_index=True,width='stretch',column_config={'Model':st.column_config.TextColumn(width=140),'Settings tried':st.column_config.NumberColumn(width=90),'Best setting':st.column_config.TextColumn(width='large')})
+
+
+def decision_view(wf,key):
+    record=wf.trained_results[key]
+    table=coefficients(record);rules=tree_rules(record)
+    if table is not None:
+        odds='Odds ratio' in table
+        st.write('The model adds up one effect per column.'+(' An odds ratio above 1 raises the chance, below 1 lowers it.' if odds else ''))
+        st.dataframe(table,hide_index=True,width='stretch',column_config={'Effect':st.column_config.NumberColumn(format='%.3f'),'Odds ratio':st.column_config.NumberColumn(format='%.2f')})
+        st.caption('For a number, the effect is for one standard deviation more. For a category, it is for records in that category. The strongest 12 effects are shown.')
+    elif rules:
+        st.write('The model asks one question after another. These are its first three levels.')
+        st.code('\n'.join(rules),language=None)
+        st.caption('The percentage is the share of training records with the outcome.' if record['metric']=='ROC AUC' else 'Learned from training records only.')
+    else:st.write(DECIDES.get(key,'This model has no single formula to show. See What matters most.'))
+
+
+def score_chart(wf,best,measure=None):
     import plotly.graph_objects as go
-    table=scoreboard(wf)[::-1];name=table.columns[1];label=wf.trained_results[best]['label']
+    table=scoreboard(wf,None,measure)[::-1];name=table.columns[1];label=wf.trained_results[best]['label']
     fig=go.Figure(go.Bar(x=table[name],y=table.Model,orientation='h',error_x=dict(type='data',array=table['Uncertainty (±)'],color=COLORS[1],thickness=1.5,width=4),marker_color=[COLORS[0] if m==label else '#B8C4D0' for m in table.Model],hovertemplate='%{y}: %{x:,.3f}<extra></extra>'))
-    style(fig).update_layout(height=90+36*len(table),margin=dict(l=20,r=30,t=20,b=20));fig.update_xaxes(title=name+(' · lower is better' if 'RMSE' in name else ' · higher is better'))
+    style(fig).update_layout(height=90+36*len(table),margin=dict(l=20,r=30,t=20,b=20));fig.update_xaxes(title=name+(' · lower is better' if (measure or name) in LOWER or 'RMSE' in name else ' · higher is better'))
     st.plotly_chart(fig,width='stretch',key='model_cv_chart',config={'displayModeBar':False})
 
 
@@ -52,8 +91,17 @@ def regression_result(wf,result):
     fig.add_scatter(x=points['actual'],y=points['predicted'],mode='markers',name='Test records',marker=dict(size=8,color=COLORS[0],opacity=.65,line=dict(color='white',width=1)),hovertemplate='Actual: %{x:,.2f}<br>Predicted: %{y:,.2f}<extra></extra>')
     style(fig).update_layout(height=400,margin=dict(l=20,r=30,t=20,b=20),legend=dict(orientation='h',yanchor='bottom',y=1.02,x=0))
     fig.update_xaxes(title='Actual '+target);fig.update_yaxes(title='Predicted '+target)
-    st.markdown('**Predicted and actual values**');st.plotly_chart(fig,width='stretch',key='test_points',config={'displayModeBar':False})
-    st.caption('Each dot is one test record. The closer to the dashed line, the better the prediction.')
+    fit,errors=st.tabs(['Predicted and actual','Errors'])
+    with fit:
+        st.plotly_chart(fig,width='stretch',key='test_points',config={'displayModeBar':False})
+        st.caption('Each dot is one test record. The closer to the dashed line, the better the prediction.')
+    with errors:
+        miss=go.Figure();miss.add_hline(y=0,line_dash='dash',line_color='#94A3B8')
+        miss.add_scatter(x=points['predicted'],y=[a-p for a,p in zip(points['actual'],points['predicted'])],mode='markers',marker=dict(size=8,color=COLORS[0],opacity=.65,line=dict(color='white',width=1)),hovertemplate='Predicted: %{x:,.2f}<br>Error: %{y:,.2f}<extra></extra>')
+        style(miss).update_layout(height=400,margin=dict(l=20,r=30,t=20,b=20),showlegend=False);miss.update_xaxes(title='Predicted '+target);miss.update_yaxes(title='Error (actual minus predicted)')
+        st.plotly_chart(miss,width='stretch',key='test_errors',config={'displayModeBar':False})
+        st.caption('Dots should spread evenly around the dashed line. A curve or funnel means the model misses a pattern.')
+    measures_view(result)
 
 
 def run_with_progress(wf,keys):
@@ -129,8 +177,15 @@ def render_compare():
             st.markdown(f":material/star: **Recommended: {wf.trained_results[suggested]['label']}**")
             if suggested=='baseline':st.write('No model clearly beats a simple guess, so there is no reliable pattern to use yet. Try other inputs in Prepare, or a different question.')
             else:st.write('It is the simplest model that is about as good as the best one. Simple models are easier to explain and usually hold up better on new data.')
-        score_chart(wf,suggested)
-        score_table(wf,suggested)
+        options=available_measures(wf);measure=chosen_measure(wf)
+        if len(options)>1:
+            st.session_state.compare_measure=measure
+            def by():wf.train_settings['measure']=st.session_state.compare_measure;wf.compare_draft=None
+            st.selectbox('Compare the models by',options,key='compare_measure',on_change=by,disabled=frozen)
+            st.caption(MEANING.get(measure,''))
+        score_chart(wf,suggested,measure)
+        score_table(wf,suggested,measure)
+        if 'Precision' in options:st.caption('Accuracy, precision, recall and F1 use a cutoff of 0.5 here. You set the real cutoff in the next step.')
         with st.expander('How FinSight compares models'):
             st.write('Each score is the average of five checks on parts of the training data that the model had not learned from. The line on each bar shows the uncertainty (one standard error). FinSight picks the simplest model within one standard error of the best. RMSE is better when lower; the other scores are better when higher. The final test comes later.')
     value=wf.chosen_model if frozen and wf.chosen_model in good else wf.compare_draft if wf.compare_draft in good else wf.chosen_model if wf.chosen_model in good else suggested
@@ -139,13 +194,19 @@ def render_compare():
     selected=st.selectbox('Group count' if cluster else 'Model to take forward',good,key='compare_model_key',format_func=lambda k:wf.trained_results[k]['label'],on_change=changed,disabled=frozen)
     if cluster:st.dataframe(pd.DataFrame(cluster_profiles(wf,selected)),hide_index=True,width='stretch')
     else:
-        st.subheader('What matters most to this model')
+        st.subheader('Look inside this model')
+        matters,tuned,decides=st.tabs(['What matters most','How it was tuned','How it decides'])
+        with tuned:tuning_view(wf,selected)
+        with decides:
+            try:decision_view(wf,selected)
+            except Exception:st.info('The inner workings of this model cannot be shown.')
         try:
-            with st.spinner('Checking factors on training rows…'):factors=importance(wf,selected)
-            factor_chart(factors)
-            st.caption('How much worse the model gets when one column is scrambled (permutation importance, training rows only). This shows a pattern, not a cause.')
+            with matters:
+                with st.spinner('Checking factors on training rows…'):factors=importance(wf,selected)
+                factor_chart(factors)
+                st.caption('How much worse the model gets when one column is scrambled (permutation importance, training rows only). This shows a pattern, not a cause.')
             if too_good(wf,selected):st.warning('**Almost too good to be true.** One of these columns may already contain the answer: '+text(', '.join(r['Column'] for r in factors[:3]))+'. If you would not know them yet when you decide, go back to Prepare and leave them out.',icon=':material/warning:')
-        except Exception:st.info('Factor importance could not be calculated for this model. Its validation results remain available.')
+        except Exception:matters.info('Factor importance could not be calculated for this model. Its validation results remain available.')
     if frozen:
         st.info('The chosen model is fixed because Final test has already been revealed.')
         if ui.next_button('compare'):st.switch_page(st.session_state.pages['cutoff'])
@@ -288,10 +349,13 @@ def render_final_test():
             with slot:
                 st.markdown('**Right and wrong · '+label+'**')
                 st.dataframe(pd.DataFrame(metrics['confusion_matrix'],index=[f'Actually not {event}',f'Actually {event}'],columns=['Not flagged','Flagged']),width='stretch')
+        measures_view(result)
     elif result['metric']=='RMSE':regression_result(wf,result)
     else:
         ui.metrics([('Test balanced accuracy',f"{result['balanced_accuracy']:.3f}"),('Accuracy',f"{result['accuracy']:.1%}"),('F1 score (average)',f"{result['f1']:.3f}")])
         st.dataframe(pd.DataFrame(result['confusion_matrix'],index=result['class_tokens'],columns=result['class_tokens']),width='stretch')
+        st.markdown('**Each category**');st.dataframe(pd.DataFrame(class_measures(result)),hide_index=True,width='stretch',column_config={c:st.column_config.NumberColumn(format='percent') for c in ('Precision','Recall')}|{'F1 score':st.column_config.NumberColumn(format='%.3f')})
+        measures_view(result)
     st.caption(f"{result['metric']} during training: {number(result['cv_mean'])} (± {number(result['cv_se'])}). On new data: {number(result['score'])}. About as well means at most 0.05 lower, or an RMSE at most 15% higher.")
     if ui.next_button('test','Continue to predictions'):st.switch_page(st.session_state.pages['predict'])
 

@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.linear_model import LogisticRegression, LinearRegression, Ridge, Lasso
+from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, GradientBoostingClassifier
 import numpy as np
@@ -67,6 +68,17 @@ class TargetScaledLasso(RegressorMixin,BaseEstimator):
         check_is_fitted(self);return self.estimator_.predict(X)
 
 
+class NearestClassifier(KNeighborsClassifier):
+    """A small training fold simply asks fewer neighbors."""
+    def fit(self,X,y):
+        self.n_neighbors=min(self.n_neighbors,X.shape[0]);return super().fit(X,y)
+
+
+class NearestRegressor(KNeighborsRegressor):
+    def fit(self,X,y):
+        self.n_neighbors=min(self.n_neighbors,X.shape[0]);return super().fit(X,y)
+
+
 PRUNING_QUANTILES=[0.,.2,.4,.6,.8,.9,.95,1.]
 
 
@@ -84,8 +96,9 @@ def registry(task):
             'baseline':ModelSpec('Simple baseline',DummyClassifier(strategy='prior'),{},0),
             'logistic':ModelSpec('Logistic regression',LogisticRegression(max_iter=2000),{'model__C':[.1,1.,10.]},1),
             'cart':ModelSpec('Pruned CART',PathTreeClassifier(),{'model__pruning_quantile':PRUNING_QUANTILES},2),
-            'forest':ModelSpec('Random forest',RandomForestClassifier(n_estimators=100,n_jobs=1,random_state=RANDOM_STATE),{'model__max_depth':[5,None],'model__min_samples_leaf':[1,5]},3),
-            'boosting':ModelSpec('Gradient boosting',GradientBoostingClassifier(random_state=RANDOM_STATE),{'model__n_estimators':[50,100],'model__learning_rate':[.05,.1],'model__max_depth':[1,2]},4),
+            'knn':ModelSpec('K-nearest neighbors',NearestClassifier(),{'model__n_neighbors':[5,15,31]},3),
+            'forest':ModelSpec('Random forest',RandomForestClassifier(n_estimators=100,n_jobs=1,random_state=RANDOM_STATE),{'model__max_depth':[5,None],'model__min_samples_leaf':[1,5]},4),
+            'boosting':ModelSpec('Gradient boosting',GradientBoostingClassifier(random_state=RANDOM_STATE),{'model__n_estimators':[50,100],'model__learning_rate':[.05,.1],'model__max_depth':[1,2]},5),
         }
     if task=='Regression':
         return {
@@ -94,7 +107,8 @@ def registry(task):
             'ridge':ModelSpec('Ridge regression',Ridge(solver='lsqr'),{'model__alpha':[.1,1.,10.,100.]},2),
             'lasso':ModelSpec('Lasso regression',TargetScaledLasso(),{'model__alpha_ratio':[.001,.01,.1,1.]},3),
             'cart':ModelSpec('Pruned CART',PathTreeRegressor(),{'model__pruning_quantile':PRUNING_QUANTILES},4),
-            'forest':ModelSpec('Random forest',RandomForestRegressor(n_estimators=100,n_jobs=1,random_state=RANDOM_STATE),{'model__max_depth':[5,None],'model__min_samples_leaf':[1,5]},5),
+            'knn':ModelSpec('K-nearest neighbors',NearestRegressor(),{'model__n_neighbors':[5,15,31]},5),
+            'forest':ModelSpec('Random forest',RandomForestRegressor(n_estimators=100,n_jobs=1,random_state=RANDOM_STATE),{'model__max_depth':[5,None],'model__min_samples_leaf':[1,5]},6),
         }
     return {}
 
