@@ -5,7 +5,7 @@ from pandas.api.types import is_numeric_dtype, is_datetime64_any_dtype
 from src import ui
 from src.dataio import (ReadOptions, UploadError, read_table, sheet_names, fingerprint,
                         schema_for, role_errors, build_typed_frame, quality_notes,
-                        date_order, decimal_ambiguous, category_question, ENCODINGS, SEPARATORS)
+                        date_order, decimal_ambiguous, category_question, stray_text, ENCODINGS, SEPARATORS)
 
 wf = st.session_state.wf
 
@@ -180,6 +180,13 @@ def render():
         st.dataframe(typed.head(20), hide_index=True, height=315, width="stretch", column_config=config)
         for error in errors:
             st.error(error, icon=":material/error_outline:")
+        strays = {col: words for col in frame if schema.loc[schema.Column == col, "Use as"].iloc[0] in ("Text", "Category", "Identifier") and (words := stray_text(frame[col]))}
+        if strays:
+            words = sorted({w for group in strays.values() for w in group})
+            st.warning(f"These columns look like numbers but also contain words ({', '.join(words[:8])}): {', '.join(list(strays)[:8])}.".replace("$", "\\$"), icon=":material/rule:")
+            if st.button("Treat these words as empty", icon=":material/backspace:"):
+                ui.apply_change("upload", lambda: (wf.update_upload_options(missing=tuple(dict.fromkeys([*wf.upload_options.missing, *words]))), ui.reset_upload_widgets()))
+                st.rerun()
     editor_signature = f"{wf.source_revision}:{signature}"
     if st.session_state.get("editor_signature") != editor_signature:
         st.session_state.pop("column_editor", None)
