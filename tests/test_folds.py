@@ -38,3 +38,21 @@ def test_the_fold_choice_works_on_the_page():
     next(b for b in at.button if b.label == 'Train selected models').click().run(); assert not at.exception and at.session_state.wf.trained_results['knn']['folds'] == 3
     at.switch_page('app_pages/07_compare.py').run(); assert not at.exception
     at.selectbox(key='compare_model_key').select('knn').run(); assert not at.exception
+
+
+@pytest.mark.parametrize('task,words', [('Classification', 'For Log loss, lower is better'), ('Regression', 'For RMSE, MAE and MSE, lower is better')])
+def test_scores_appear_once_on_compare_and_only_for_this_kind_of_question(task, words):
+    from streamlit.testing.v1 import AppTest
+    wf = prepared(task); train_models(wf, ['cart'])
+    at = AppTest.from_file(APP, default_timeout=90).run(); at.session_state.wf = wf; at.switch_page('app_pages/06_train.py').run()
+    assert not at.exception and [list(d.value) for d in at.dataframe] == [['Model', 'Settings tried', 'Best setting']] and any('Done.' in s.value for s in at.success)
+    at.switch_page('app_pages/07_compare.py').run(); shown = ' '.join(m.value for m in at.markdown)
+    assert not at.exception and words in shown and ('RMSE' in shown) == (task == 'Regression')
+
+
+def test_group_counts_appear_once_on_compare():
+    from streamlit.testing.v1 import AppTest
+    wf = prepared('Clustering', n=40); train_models(wf, [])
+    at = AppTest.from_file(APP, default_timeout=90).run(); at.session_state.wf = wf; at.switch_page('app_pages/06_train.py').run()
+    assert not at.exception and any('7 different numbers of groups' in s.value for s in at.success) and not at.get('plotly_chart')
+    at.switch_page('app_pages/07_compare.py').run(); assert not at.exception and at.get('plotly_chart')
