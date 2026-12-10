@@ -8,4 +8,4 @@ with sync_playwright() as p:
  for tab in ['Two variables','Compare by outcome','Correlations']:
   page.get_by_role('tab',name=tab,exact=True).click();expect(page.locator('[data-testid=stException]')).to_have_count(0)
  page.get_by_role('tab',name='Compare by outcome',exact=True).click();expect(page.get_by_text('Choose any column to compare groups.',exact=False)).to_be_visible()
- page.get_by_role('button',name='Continue to define problem',exact=True).click();expect(page.get_by_role('heading',name='Define problem',exact=True)).to_be_visible();print('Browser walkthrough passed; screenshots are 1440x900');b.close()
+ page.get_by_role('button',name='Continue to define problem',exact=True).click();expect(page.get_by_role('heading',name='What decision should this analysis support?',exact=True)).to_be_visible();print('Browser walkthrough passed; screenshots are 1440x900');b.close()

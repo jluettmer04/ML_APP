@@ -1,0 +1,54 @@
+[
+  {
+    "case": 1,
+    "task": "Classification",
+    "target": "next-cycle ⚑",
+    "event": "Yes",
+    "reason": [
+      "The dataset has a binary outcome with an imbalanced split, which supports a supervised classification setup rather than clustering or regression.",
+      "The checked comparisons show only small separation between outcome groups for the available predictors, so a target definition is reasonable before feature selection."
+    ],
+    "leakage": [],
+    "validation_errors": [],
+    "tools": [
+      "dataset_profile",
+      "compare_by_outcome",
+      "compare_by_outcome"
+    ],
+    "calls": 5
+  },
+  {
+    "case": 2,
+    "task": "Regression",
+    "target": "settlement € / future",
+    "event": null,
+    "reason": [
+      "The requested outcome is numeric and the dataset profile shows it is populated with many unique values, so a regression framing is supported by the metadata.",
+      "The measured associations with the outcome are weak, so this should be treated as exploratory rather than as a strong predictive claim."
+    ],
+    "leakage": [],
+    "validation_errors": [],
+    "tools": [
+      "dataset_profile",
+      "column_profile",
+      "correlations"
+    ],
+    "calls": 5
+  },
+  {
+    "case": 3,
+    "task": "Clustering",
+    "target": null,
+    "event": null,
+    "reason": [
+      "The profile shows numeric inputs that are fully populated and uniquely valued, so the structure supports similarity grouping rather than prediction.",
+      "There is no outcome column to define a supervised target, and the available schema evidence does not indicate any obvious identifier or post-outcome field."
+    ],
+    "leakage": [],
+    "validation_errors": [],
+    "tools": [
+      "dataset_profile"
+    ],
+    "calls": 4
+  }
+]

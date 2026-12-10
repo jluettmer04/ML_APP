@@ -1,12 +1,12 @@
 # FinSight
 
-FinSight guides financial analysts through a machine learning analysis in plain language. This release delivers Upload, Inspect and Explore. Home and all eleven workflow routes exist; Define problem and later steps remain guarded placeholders. Inspect records explicit data-review decisions; Explore provides descriptive findings and Plotly charts without inventing an outcome.
+FinSight guides financial analysts through a machine learning analysis in plain language. This release delivers Upload, Inspect, Explore, Define problem and a bounded AI planning agent. Home and all eleven workflow routes exist; Prepare and later steps remain guarded placeholders. Inspect records explicit data-review decisions; Explore provides descriptive findings and Plotly charts without inventing an outcome.
 
 ![FinSight Home](docs/screenshots/upload-fixes/home-1440x900.png)
 
 ## Run locally
 
-Use Python 3.11. No API key is needed.
+Use Python 3.11. An API key is optional; the full built workflow works manually.
 
 ```bash
 python3.11 -m venv .venv
@@ -45,7 +45,7 @@ Every route checks all earlier completion flags. Placeholder pages cannot mark t
 - Empty markers include `NA`, `N/A`, `NULL`, `null`, `NaN`, `nan`, `None`, `?`, `-`, and `#N/A`. The list is editable.
 - Empty, genuinely malformed and unsupported files get actionable errors. Non-numeric or infinite values cannot be confirmed as Number; unreadable dates cannot be confirmed as Date.
 - Limits: 200 MB uploaded file, 200 MB expanded workbook, 100,000 observations, 500 columns. These are safety ceilings, not a guarantee that every file near those limits fits the deployment's memory budget.
-- `raw_df` preserves the source values separately from a validated `typed_df`. Future analysis must use `wf.analysis_df`, which exposes the confirmed typed table. The preview shows typed, right-aligned numbers. No imputation, encoding, scaling, target selection or model fitting runs in this release.
+- `raw_df` preserves the source values separately from a validated `typed_df`. Future analysis must use `wf.analysis_df`, which exposes the confirmed typed table. The preview shows typed, right-aligned numbers. No imputation, encoding, scaling or model fitting runs in this release. Target selection requires explicit confirmation in Define problem.
 
 ## Verification and design evidence
 
@@ -66,7 +66,7 @@ Tests cover unfamiliar schemas, regional CSVs, Excel sheets, repairs, missing ma
 
 ```text
 app.py                    native st.navigation / st.Page router
-app_pages/                Home, Upload, and ten guarded placeholders
+app_pages/                Home, Upload, Inspect, Explore, Define and guarded placeholders
 src/state.py              WorkflowState and invalidation
 src/workflow.py           ordered step definitions
 src/dataio.py             file reading, inference and validation
@@ -80,9 +80,9 @@ scripts/                  real-browser checks and screenshot capture
 
 ## Scope, privacy and future safeguards
 
-Use public or anonymized records. Files are processed on the app server, with a session working copy and a temporary parsing cache retained for up to thirty minutes. No external AI service is called. Credentials and local environments are ignored by Git.
+Use public or anonymized records. Files are processed on the app server, with a session working copy and a temporary parsing cache retained for up to thirty minutes. OpenAI is called only after an explicit agent request when configured; only schema and aggregate statistics are supplied, with anonymous category tokens. Never enter customer records in the goal or chat. Credentials and local environments are ignored by Git.
 
-The course loan dataset and the other real sample datasets are not included. The included sample is synthetic and is not presented as course data. Modeling, the conversational assistant, predictions, reports, and deployment are future phases. The planned analytics safeguards in `docs/SPEC.md` require splitting before fitted preprocessing, training-only cross-validation, one final test assessment, cutoffs based on out-of-fold training predictions, and refitting before scoring new cases.
+The course loan dataset and the other real sample datasets are not included. The included sample is synthetic and is not presented as course data. Model fitting, predictions, reports, and deployment are future phases. The planned analytics safeguards in `docs/SPEC.md` require splitting before fitted preprocessing, training-only cross-validation, one final test assessment, cutoffs based on out-of-fold training predictions, and refitting before scoring new cases.
 
 `docs/REQUIREMENTS.md` is checked at every phase boundary and takes precedence over `docs/SPEC.md`; explicit user instructions take precedence over both.
 
@@ -93,3 +93,24 @@ Educational decision support only. FinSight must not make automated credit decis
 Inspect lists actual issues by severity and preserves the original table. Nothing is imputed. Decisions are stored in WorkflowState and applied to a separate analysis view only on confirmation. Explore starts with calculated findings, provides distributions and automatic relationship charts, and requires an explicit outcome choice. Correlations show at most 15 ranked numeric columns; scatter plots show at most 5,000 reproducibly sampled populated pairs. Charts limit categorical displays to the 20 largest groups and disclose that limit. No chart implies causation.
 
 The notebook was read for reference and was not copied into the repository. See [phase validation](docs/data_pages_review.md). Run `python scripts/data_pages_check.py` against the running app for the two-page browser walkthrough and 1440×900 captures.
+
+
+## Agent and Define problem
+
+Describe the decision in Define problem, then choose **Propose a problem**. The agent proposes classification, regression or clustering, a target and event where appropriate, and possible leakage with reasons. **Accept** copies the proposal into editable controls; only **Confirm problem and continue** completes the step. You can also fill in those controls entirely manually. **Change**, **Ask why**, and **Reject** keep the analyst in control. Every built page has a next-action/proposal card and **Ask FinSight** in the sidebar.
+
+Configure `OPENAI_API_KEY` and optionally `OPENAI_MODEL` through Streamlit secrets or Community Cloud's secrets settings. Do not commit credentials. The default model is defined once as `gpt-5.4-mini` in `src/agent.py`. The implementation follows the official [Responses function-calling guide](https://developers.openai.com/api/docs/guides/function-calling) and [mini model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini). No API calls happen on rendering, navigation or reruns. A request makes at most seven model calls, with a session-wide limit of twenty-four calls, a per-request service timeout, and cached validated answers scoped to the dataset and workflow context. Failures leave manual controls available.
+
+Read tools are registered in `src/tools.py`; they expose dataset/column profiles, quality findings, correlations, anonymous outcome comparisons and workflow status. Add future read tools there; analysis changes must continue through validated proposals and explicit confirmation. The model receives no individual rows, ID values or actual category labels. Known identifiers and high-cardinality record text are blocked in questions; numerical literals are also blocked outside column names. Free text cannot be perfectly anonymized, so only describe the business goal, not records. Dataset content is explicitly treated as untrusted data. Requests use `store=False`; this does not override your OpenAI organization's retention policy.
+
+Numerical claims use references to calculated tool output, displayed under **Calculated evidence**. Unsupported numerical prose is rejected and corrected within the bounded request. Tools used and evidence remain inspectable. The agent's qualitative interpretation is a proposal, not proof of predictive usefulness or leakage.
+
+For custom calculations, the agent may write DuckDB SQL and choose a Plotly chart. A parser permits only a single SELECT over `dataset` and a small function allowlist. SQL runs in a separate process on a copied in-memory table, with external access, extension installation/loading and Python replacement scans disabled, configuration locked, a five-second deadline, one execution thread and a database memory limit. Results are limited to the first thousand rows, shown locally with **View code**, and never sent back to OpenAI. No generated Python is executed. **Local SQL · no AI needed** in the chat panel provides the same safe executor without a key. This is a constrained SQL runner, not a general code sandbox.
+
+See [agent phase review and real API proposals](docs/agent_review.md), [saved results](docs/agent_live_results.json), and [generated fixtures](scripts/agent_live_check.py). Reproduce the real calls explicitly with `python scripts/agent_live_check.py`; this consumes API credit. Screenshot replay uses the saved actual API answers without new calls:
+
+```bash
+streamlit run scripts/agent_proof_app.py --server.port 8502
+# another terminal:
+python scripts/agent_browser_check.py
+```

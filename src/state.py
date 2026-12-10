@@ -37,6 +37,14 @@ class WorkflowState:
     duplicate_decision: str = 'Keep'
     inspect_reviewed: bool = False
     explore_settings: dict = field(default_factory=dict)
+    agent_calls: int = 0
+    agent_answers: dict = field(default_factory=dict)
+    agent_latest: dict = field(default_factory=dict)
+    agent_rejected: set = field(default_factory=set)
+    agent_accepted: set = field(default_factory=set)
+    problem_goal: str = ''
+    problem_draft: dict = field(default_factory=dict)
+    agent_manual_sql: dict = field(default_factory=dict)
 
     def is_complete(self, key):
         return key in self.completed
@@ -56,8 +64,17 @@ class WorkflowState:
             self.inspect_decisions = {}
             self.duplicate_decision = 'Keep'
             self.inspect_reviewed = False
+            self.agent_latest = {}
+            self.agent_answers = {}
+            self.agent_rejected = set()
+            self.agent_accepted = set()
+            self.problem_goal = ''
+            self.problem_draft = {}
+            self.agent_manual_sql = {}
         if index <= 1:
             self.explore_settings = {}
+        if index <= 2:
+            self.problem_draft = {}
         fields = {
             "upload": ["raw_df", "typed_df", "column_types", "accepted_signature", "file_meta"],
             "define": ["problem"],
@@ -137,6 +154,32 @@ class WorkflowState:
             self.inspect_reviewed = True
         if key not in self.completed:
             self.completed.append(key)
+
+    def set_goal(self, value):
+        if value != self.problem_goal:
+            self.invalidate_from('define')
+            self.problem_goal = value
+            self.problem_draft = {}
+
+    def update_problem_draft(self, **changes):
+        updated = {**self.problem_draft, **changes}
+        if updated != self.problem_draft:
+            self.invalidate_from('define')
+            self.problem_draft = updated
+
+    def confirm_problem(self, proposal):
+        if not self.is_unlocked('define'):
+            raise ValueError('Complete the earlier steps first.')
+        from src.problem import validate_problem
+        errors = validate_problem(self, proposal)
+        if errors:
+            raise ValueError(' '.join(errors))
+        from src.tools import levels
+        proposal={**proposal,'event_value':levels(self,proposal['target']).get(proposal.get('event')) if proposal.get('target') else None}
+        if proposal != self.problem:
+            self.invalidate_from('define')
+            self.problem = dict(proposal)
+        self.complete('define')
 
     def confirm_upload(self, frame, schema, signature, decimal):
         typed = build_typed_frame(frame, schema, decimal, self.date_orders)

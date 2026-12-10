@@ -46,6 +46,8 @@ def header(title, sentence, step=None):
     st.title(title)
     if sentence:
         st.write(sentence)
+    from src.agent_ui import proposal_card
+    proposal_card('home' if step is None else STEPS[step-1].key)
 
 
 def explain(text):
@@ -93,9 +95,8 @@ def sidebar(pages, active):
             st.text(wf.source["name"])
         else:
             st.caption("No dataset yet · Start with Upload")
-        with st.expander("Ask FinSight", icon=":material/help_outline:"):
-            st.caption("Workflow guidance · Offline")
-            st.write("Start with Upload to review a dataset. Each confirmed step opens the next. The conversational assistant will be added in a later phase.")
+        from src.agent_ui import chat
+        chat(active or 'home')
         st.caption("Educational decision-support tool. Not for automated credit decisions.")
 
 
