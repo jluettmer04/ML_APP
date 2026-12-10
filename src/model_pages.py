@@ -151,6 +151,45 @@ def render_cutoff():
         except ValueError as exc:st.error(str(exc))
 
 
+def test_curves(result):
+    """ROC and precision-recall charts, with the fixed cutoff and 0.5 marked on each curve."""
+    import plotly.graph_objects as go
+    chosen=result['chosen_cutoff'];rules=[('Your cutoff',chosen,'circle',COLORS[1])]
+    if abs(chosen['cutoff']-.5)>1e-9:rules.append(('Cutoff 0.5',result['reference_cutoff'],'diamond',COLORS[2]))
+    (tn,fp),(fn,tp)=chosen['confusion_matrix'];rate=(tp+fn)/result['rows']
+    def chart(points,guess,x,y,place):
+        fig=go.Figure()
+        fig.add_scatter(x=[0,1],y=guess,mode='lines',name='Guessing',line=dict(color='#94A3B8',dash='dash',width=1.5),hoverinfo='skip')
+        fig.add_scatter(x=points['x'],y=points['y'],mode='lines',name='Model',line=dict(color=COLORS[0],width=2),hovertemplate=f'{x}: %{{x:.1%}}<br>{y}: %{{y:.1%}}<extra></extra>')
+        for name,rule,symbol,color in rules:
+            spot=place(rule)
+            if spot:fig.add_scatter(x=[spot[0]],y=[spot[1]],mode='markers',name=name,marker=dict(size=12,symbol=symbol,color=color,line=dict(color='white',width=2)),hovertemplate=f'{name}<br>{x}: %{{x:.1%}}<br>{y}: %{{y:.1%}}<extra></extra>')
+        style(fig).update_layout(height=380,margin=dict(l=10,r=10,t=10,b=10),legend=dict(orientation='h',yanchor='bottom',y=1.02,x=0))
+        fig.update_xaxes(title=x,range=[-.02,1.02],tickformat='.0%');fig.update_yaxes(title=y,range=[-.02,1.04],tickformat='.0%')
+        return fig
+    def on_roc(rule):
+        (tn,fp),(fn,tp)=rule['confusion_matrix'];return fp/(fp+tn),rule['recall']
+    def on_pr(rule):
+        (tn,fp),(fn,tp)=rule['confusion_matrix'];return (rule['recall'],rule['precision']) if tp+fp else None
+    left,right=st.columns(2)
+    with left:
+        st.markdown('**ROC curve**')
+        st.plotly_chart(chart(result['curves']['roc'],[0,1],'False alarms among all other cases','Cases found (recall)',on_roc),width='stretch',key='test_roc',config={'displayModeBar':False})
+        st.caption(f"The closer to the top left, the better. The area under this curve is the AUC: {result['auc']:.3f}. Guessing scores 0.5.")
+    with right:
+        st.markdown('**Precision-recall curve**')
+        st.plotly_chart(chart(result['curves']['pr'],[rate,rate],'Cases found (recall)','Flagged cases that are right (precision)',on_pr),width='stretch',key='test_pr',config={'displayModeBar':False})
+        st.caption(f"The closer to the top right, the better. Flagging at random would be right {rate:.1%} of the time, which is how common these cases are.")
+
+
+def accuracy_note(result,costs):
+    """Accuracy misleads when one outcome is common, so always show what guessing would reach."""
+    (tn,fp),(fn,tp)=result['chosen_cutoff']['confusion_matrix'];guess=max(tn+fp,fn+tp)/result['rows']
+    note=f'Always guessing the more common outcome would already be right {guess:.1%} of the time, so accuracy alone says little. '
+    if costs and costs['missed_event']!=costs['false_alarm']:note+=f"It also counts every mistake the same, while you said a missed case costs {costs['missed_event']:g} and a false alarm {costs['false_alarm']:g}. That is why the cutoff is based on cost."
+    return note
+
+
 def render_final_test():
     wf=st.session_state.wf
     if not wf.is_unlocked('test'):ui.placeholder('test');return
@@ -176,16 +215,20 @@ def render_final_test():
     if result.get('notice'):st.info(result['notice'])
     if result['metric']=='ROC AUC':
         chosen=result['chosen_cutoff'];reference=result['reference_cutoff']
-        ui.metrics([('Test AUC','Undefined' if result['auc'] is None else f"{result['auc']:.3f}"),('Test precision',f"{chosen['precision']:.1%}"),('Test recall',f"{chosen['recall']:.1%}")])
-        st.dataframe(pd.DataFrame([{'Rule':'Fixed cost cutoff','Cutoff':chosen['cutoff'],'Precision':chosen['precision'],'Recall':chosen['recall']},{'Rule':'Reference 0.5','Cutoff':.5,'Precision':reference['precision'],'Recall':reference['recall']}]),hide_index=True,width='stretch')
+        ui.metrics([('Test AUC','Undefined' if result['auc'] is None else f"{result['auc']:.3f}"),('Accuracy',f"{chosen['accuracy']:.1%}"),('F1 score',f"{chosen['f1']:.3f}"),('Cases found (recall)',f"{chosen['recall']:.1%}")])
+        st.caption(accuracy_note(result,wf.costs))
+        if result.get('curves'):test_curves(result)
+        columns={'Accuracy':'accuracy','Precision':'precision','Recall':'recall','F1 score':'f1'}
+        table=pd.DataFrame([{'Rule':name,'Cutoff':m['cutoff'],**{title:m[key] for title,key in columns.items()}} for name,m in [('Your cutoff',chosen),('Cutoff 0.5',reference)]])
+        st.dataframe(table,hide_index=True,width='stretch',column_config={'Cutoff':st.column_config.NumberColumn(format='%.3f'),'F1 score':st.column_config.NumberColumn(format='%.3f'),**{c:st.column_config.NumberColumn(format='percent') for c in ('Accuracy','Precision','Recall')}})
         a,b=st.columns(2)
-        for slot,metrics,label in [(a,chosen,'Fixed cutoff'),(b,reference,'Reference 0.5')]:
+        for slot,metrics,label in [(a,chosen,'Your cutoff'),(b,reference,'Cutoff 0.5')]:
             with slot:
                 st.markdown('**'+label+' · test confusion matrix**')
                 st.dataframe(pd.DataFrame(metrics['confusion_matrix'],index=['Actual other','Actual event'],columns=['Predicted other','Predicted event']),width='stretch')
     elif result['metric']=='RMSE':ui.metrics([('Test RMSE',f"{result['rmse']:,.3f}"),('Test MAE',f"{result['mae']:,.3f}"),('Test R²','Undefined' if result['r2'] is None else f"{result['r2']:.3f}")])
     else:
-        ui.metrics([('Test balanced accuracy',f"{result['balanced_accuracy']:.3f}")])
+        ui.metrics([('Test balanced accuracy',f"{result['balanced_accuracy']:.3f}"),('Accuracy',f"{result['accuracy']:.1%}"),('F1 score (average)',f"{result['f1']:.3f}")])
         st.dataframe(pd.DataFrame(result['confusion_matrix'],index=result['class_tokens'],columns=result['class_tokens']),width='stretch')
     st.caption(f"Training CV {result['metric']}: {result['cv_mean']:.3f} ± {result['cv_se']:.3f} standard error. Test: {'undefined' if result['score'] is None else format(result['score'],'.3f')}.")
     st.write(result['comparison'])

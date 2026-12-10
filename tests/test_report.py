@@ -25,3 +25,12 @@ def test_final_pages_open(monkeypatch):
         next(b for b in at.button if b.label == 'Load a customer from your data').click().run(); assert not at.exception, at.exception
         wf = at.session_state.wf; wf.complete('predict')
         at.switch_page('app_pages/11_report.py').run(); assert not at.exception, at.exception
+
+
+def test_final_test_page_shows_every_kind_of_result(monkeypatch):
+    from test_agent import app
+    monkeypatch.setattr('src.agent.configured_client', lambda: (None, 'offline'))
+    for task, multi in CASES:
+        at = app(finished(task, multi)); at.switch_page('app_pages/09_decide.py').run(); assert not at.exception, at.exception
+        shown = {m.label for m in at.metric}
+        if task == 'Classification': assert 'Accuracy' in shown and any(x.startswith('F1') for x in shown)
