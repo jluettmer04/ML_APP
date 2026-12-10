@@ -41,7 +41,7 @@ def render():
     choices=wf.prepare_draft.setdefault('choices',{r['Column']:r['Use'] for r in rows})
     reasons=wf.prepare_draft.get('reasons',{})
     st.subheader('Which inputs should the model use?')
-    st.caption('Recommendations are preselected. Sensitive attributes are off by default; you may change each choice. Confirm that included values would be known at decision time.')
+    st.caption('FinSight preselected these. Untick anything you would not know yet when you make the decision.')
     table=pd.DataFrame([{**r,'Use':choices.get(r['Column'],r['Use']),'Reason':reasons.get(r['Column'],r['Reason'])} for r in rows])
     st.session_state.prepare_editor_columns=table.Column.tolist() if len(table) else []
     editor_key=(wf.accepted_signature,str(wf.split_indices is not None),str(choices))
@@ -64,8 +64,8 @@ def render():
             strategy='Random';date=None
         else:
             dates=ordered_dates(frame,wf.column_types)
-            date_options=[c for c in frame if pd.api.types.is_datetime64_any_dtype(frame[c])]
-            if dates:st.info('The records appear ordered by date. We recommend training on earlier records and reserving later records to reflect a future decision.')
+            date_options=[c for c in frame if pd.api.types.is_datetime64_any_dtype(frame[c]) or c in dates]
+            if dates:st.info(f'Your records are ordered over time ({dates[0]}). We recommend learning from the earlier records and testing on the latest ones, just like a real forecast.')
             strategy=wf.prepare_draft.get('strategy','Date' if dates else 'Random')
             st.session_state.prepare_strategy=strategy
             strategy=st.selectbox('How should rows be divided?',['Random','Date'],key='prepare_strategy',on_change=split_changed,args=('strategy','prepare_strategy'),format_func=lambda v:'Earlier dates for training, later dates for test' if v=='Date' else 'Random 80/20 split')
@@ -75,7 +75,7 @@ def render():
                 else:
                     st.session_state.prepare_date=date if date in date_options else date_options[0]
                     date=st.selectbox('Date used for the split',date_options,key='prepare_date',on_change=split_changed,args=('date_column','prepare_date'))
-            st.caption(f'80% training · 20% test · Fixed random state {RANDOM_STATE}. Classification uses a stratified random split; a date split preserves time order instead. Rows without a target will be removed before splitting.')
+            st.caption(f'80% of the rows train the model, 20% are locked away for one fair test.')
         if st.button('Create training split',type='primary',icon=':material/lock:',disabled=not features or (strategy=='Date' and date is None)):
             try:wf.create_split(strategy,date);st.rerun()
             except ValueError as exc:st.error(str(exc))
@@ -94,9 +94,9 @@ def show_summary(features=None):
     ui.split_bar(len(split['train']),len(split['test']))
     if wf.problem['task']=='Clustering':st.caption('No labeled outcome: no supervised test sample is reserved for exploratory clustering.')
     else:
-        st.caption(f"Removed {split['dropped_target']:,} rows without a target value before the split. Test values remain locked until Final test.")
+        st.caption('Test rows stay locked until Final test.'+(f" {split['dropped_target']:,} rows without an outcome were left out." if split['dropped_target'] else ''))
         if split['strategy']=='Date':st.caption('Earlier dates train; later dates test. Equal dates stay together, so the actual shares may differ slightly from 80/20.')
-        else:st.caption(f'Fixed random state {RANDOM_STATE}; classification keeps outcome shares similar through stratification.')
+        else:st.caption(f'Rows were split at random (random state {RANDOM_STATE}).'+(' Both parts contain the same share of each outcome.' if wf.problem['task']=='Classification' else ''))
     st.markdown('**Automatic leakage check · training rows only**')
     if wf.prepare_findings:
         for flag in wf.prepare_findings:

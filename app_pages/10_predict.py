@@ -21,7 +21,7 @@ def field(column, frame, typical):
         if key not in st.session_state: st.session_state[key] = None if typical is None else float(round(typical) if whole else typical)
         low, high = (values.quantile(.05), values.quantile(.95)) if len(values) else (0, 0)
         show = '{:,.0f}' if whole or abs(high) >= 1000 else '{:,.2f}'
-        return st.number_input(column, key=key, step=1.0 if whole else None, format='%.0f' if whole else None, help=f'Most customers: {show.format(low)} to {show.format(high)}. Leave empty if unknown.')
+        return st.number_input(column, key=key, step=1.0 if whole else None, format='%.0f' if whole else None, help=f'Most cases: {show.format(low)} to {show.format(high)}. Leave empty if unknown.')
     if pd.api.types.is_datetime64_any_dtype(s):
         if key not in st.session_state: st.session_state[key] = None if typical is None else pd.Timestamp(typical).date()
         return st.date_input(column, key=key)
@@ -95,20 +95,20 @@ def show_case(model, result):
             if what == 'clustering':
                 from src.training import cluster_profiles
                 profile = next(p for p in cluster_profiles(wf, wf.chosen_model) if p['Group'] == int(row['Group']))
-                st.markdown(f"**What this group looks like** · {profile['Rows']:,} customers")
+                st.markdown(f"**What this group looks like** · {profile['Rows']:,} records")
                 st.dataframe(pd.DataFrame({'Measure': list(profile)[2:], 'Value': [say(v) for v in list(profile.values())[2:]]}), hide_index=True, height=250)
             else:
                 st.markdown('**What drives this result**')
                 if result['drivers']:
                     driver_chart(result['drivers'], model)
-                    st.caption('How much the result changes compared with a typical customer. Red raises it, green lowers it. This shows a pattern, not a cause.')
-                else: st.caption('This customer is close to typical in every input.')
+                    st.caption('How much the result changes compared with a typical case. Red raises it, green lowers it. This shows a pattern, not a cause.')
+                else: st.caption('This case is close to typical in every input.')
         st.caption('This supports a person in deciding. It is not an automatic approval or rejection.')
 
 
 def one_case(model, frame):
     names = ordered_features(); first, rest = (names[:9], names[9:]) if len(names) > 12 else (names, [])
-    st.button('Load a customer from your data', icon=':material/person_search:', on_click=load_example, args=(frame[names],), help='Fills the form with a random row so you can try it.')
+    st.button('Load an example from your data', icon=':material/person_search:', on_click=load_example, args=(frame[names],), help='Fills the form with a random row so you can try it.')
     spot = st.container()
     with st.form('case_form', border=False):
         values = {}
@@ -129,14 +129,14 @@ def one_case(model, frame):
 
 def many_cases(model):
     left, right = st.columns([3, 1], vertical_alignment='bottom')
-    upload = left.file_uploader('File with new customers', type=['csv', 'xlsx', 'xls', 'tsv'], key='case_file', help='It needs the same columns the model was trained on. The outcome column is not needed.')
+    upload = left.file_uploader('File with new cases', type=['csv', 'xlsx', 'xls', 'tsv'], key='case_file', help='It needs the same columns the model was trained on. The outcome column is not needed.')
     right.download_button('Get a template', template(wf, model), 'finsight_template.csv', 'text/csv', icon=':material/download:', width='stretch')
     if upload is not None:
         identity = (upload.name, upload.size, upload.file_id)
         if not model['batch'] or model['batch']['id'] != identity:
             model['batch'] = None
             try:
-                with st.spinner('Scoring your customers…'):
+                with st.spinner('Scoring your cases…'):
                     raw, X, notes = read_new_cases(wf, upload.name, upload.getvalue()); results = table(wf, model, X)
                     model['batch'] = {'id': identity, 'name': upload.name, 'notes': notes, 'results': results, 'table': pd.concat([results, raw.drop(columns=[c for c in results if c in raw])], axis=1)}
             except ValueError as exc: st.error(str(exc))
@@ -144,7 +144,7 @@ def many_cases(model):
     done = model['batch']; results = done['results']; what = model['kind']
     if what == 'binary':
         flagged = int((results['Decision'] == 'Flag for review').sum())
-        ui.metrics([('Customers scored', f'{len(results):,}'), ('Flagged for review', f'{flagged:,}'), ('Share flagged', f'{flagged / len(results):.0%}'), ('Average chance', f"{results['Probability'].mean():.1%}")])
+        ui.metrics([('Cases scored', f'{len(results):,}'), ('Flagged for review', f'{flagged:,}'), ('Share flagged', f'{flagged / len(results):.0%}'), ('Average chance', f"{results['Probability'].mean():.1%}")])
         shown = done['table'].sort_values('Probability', ascending=False); config = {'Probability': st.column_config.ProgressColumn(min_value=0, max_value=1, format='percent')}
     elif what == 'regression':
         ui.metrics([('Cases scored', f'{len(results):,}'), ('Average prediction', f"{results['Prediction'].mean():,.2f}"), ('Lowest', f"{results['Prediction'].min():,.2f}"), ('Highest', f"{results['Prediction'].max():,.2f}")])
@@ -159,7 +159,7 @@ def many_cases(model):
 
 def render():
     if not wf.is_unlocked('predict'): ui.placeholder('predict'); return
-    ui.header('Predict new customers' if wf.problem['task'] != 'Clustering' else 'Assign new customers', 'Enter one customer or upload a whole list.', 10)
+    ui.header('Predict new cases' if wf.problem['task'] != 'Clustering' else 'Assign new cases to a group', 'Enter one case or upload a whole list.', 10)
     if (wf.test_result or {}).get('failed'): st.error('The final test could not be completed, so predictions are not available. Review the earlier steps.'); return
     try:
         fresh = not (isinstance(wf.predictions, dict) and wf.predictions.get('model') == wf.chosen_model)
@@ -169,7 +169,7 @@ def render():
     except ValueError as exc: st.error(str(exc)); return
     if model['kind'] != 'clustering': st.caption(f":material/verified: {wf.trained_results[wf.chosen_model]['label']}, retrained on all {model['rows']:,} records with a known outcome. Its quality estimate stays the one from the final test.")
     frame = wf.reviewed_df
-    single, batch = st.tabs([':material/person: One customer', ':material/table_view: Many customers'])
+    single, batch = st.tabs([':material/person: One case', ':material/table_view: Many cases'])
     with single: one_case(model, frame)
     with batch: many_cases(model)
     if st.button('Continue to report', type='primary' if model['single'] or model['batch'] else 'secondary', icon=':material/arrow_forward:'):

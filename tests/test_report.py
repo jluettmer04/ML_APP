@@ -22,7 +22,7 @@ def test_final_pages_open(monkeypatch):
         wf = finished(task, multi); at = app(wf)
         at.switch_page('app_pages/10_predict.py').run(); assert not at.exception, at.exception
         next(b for b in at.button if b.label == 'Predict').click().run(); assert not at.exception, at.exception
-        next(b for b in at.button if b.label == 'Load a customer from your data').click().run(); assert not at.exception, at.exception
+        next(b for b in at.button if b.label == 'Load an example from your data').click().run(); assert not at.exception, at.exception
         wf = at.session_state.wf; wf.complete('predict')
         at.switch_page('app_pages/11_report.py').run(); assert not at.exception, at.exception
 

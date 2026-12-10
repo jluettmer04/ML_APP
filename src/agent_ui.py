@@ -2,6 +2,7 @@
 import streamlit as st
 from src.agent import ask, context_key, data_key
 from src.eda import style, COLORS, numeric_columns
+from src.preprocessing import is_year
 from src.tools import levels, label_text, label_counts, roles
 
 PLAN_REQUEST = {
@@ -156,26 +157,37 @@ def render_answer(answer, key='answer'):
     how_i_got_this(answer)
 
 
-def suggestions(wf, step):
-    """Three example questions built from the columns that are actually present."""
+def ideas_for(wf, step):
+    """Example questions for this step, built from the columns that are actually present."""
+    if wf.trained_results:
+        first = {'cutoff': ['What does the cutoff mean?', 'What does a missed case cost me?'],
+                 'predict': ['How reliable are these predictions?'], 'report': ['How reliable are these predictions?']}.get(step, ['Which model should I choose, and why?'])
+        return first + ['Which factors matter most?', 'Explain the results in plain words.', 'What are the limits of this model?', 'What should I do next?']
     frame = wf.analysis_df; kinds = roles(wf); target = (wf.problem or {}).get('target')
     usable = [c for c in frame if kinds.get(c) not in ('Identifier', 'Ignore', 'Text')]
-    numbers = [c for c in usable if c in numeric_columns(frame) and frame[c].nunique() > 10 and c != target]
+    numbers = [c for c in usable if c in numeric_columns(frame) and frame[c].nunique() > 10 and c != target and not is_year(frame, c)]
     groups = [c for c in usable if kinds.get(c) == 'Category' and 2 <= len(label_counts(wf, c)) <= 8 and c != target]
-    if step in ('predict', 'report') and wf.trained_results: return ['How reliable are these predictions?', 'Which factors matter most?', 'Explain the results in plain words.']
-    if step == 'cutoff': return ['What does the cutoff mean?', 'What does a missed case cost me?', 'Which model did I choose?']
-    if wf.trained_results: return ['Which model should I choose, and why?', 'Which factors matter most?', 'Explain the results in plain words.']
     ideas = []
     binary = [c for c in usable if kinds.get(c) == 'Category' and frame[c].nunique() == 2]
     outcome = target if target in usable else None
     many = [c for c in groups if frame[c].nunique() > 2] or groups
+    years = [c for c in usable if is_year(frame, c)]
     if outcome and many: ideas.append(f'How does {outcome} differ by {many[0]}?')
+    elif outcome in numbers + numeric_columns(frame) and years: ideas.append(f'How did {outcome} change over the years?')
     elif numbers and many: ideas.append(f'What is the average {numbers[0]} per {many[0]}?')
+    elif numbers and years: ideas.append(f'How did {numbers[0]} change over the years?')
     ideas.append('Which columns should I leave out, and why?' if step in ('inspect', 'prepare') or target else 'What could I predict with this data?')
     if len(numbers) > 1: ideas.append('Which numbers move together most?')
     elif binary: ideas.append(f'How common is each value of {binary[-1]}?')
-    ideas.append('What should I be careful about in this data?')
-    return [i for i in ideas if len(i) <= 80][:3]
+    ideas += ['What should I be careful about in this data?', 'What could I predict with this data?', 'Explain this data in plain words.', 'What should I do next?']
+    return [i for i in dict.fromkeys(ideas) if len(i) <= 80]
+
+
+def suggestions(wf, step):
+    """Three questions that were not asked yet, so there is always something to click."""
+    asked = {e['question'] for e in wf.chat_history if e.get('data') == data_key(wf)}
+    ideas = ideas_for(wf, step); fresh = [i for i in ideas if i not in asked]
+    return (fresh + [i for i in ideas if i in asked])[:3]
 
 
 def proposal(wf, step):
@@ -246,14 +258,13 @@ def panel(step):
     has_card = proposal(wf, step) if step != 'define' else True
     with st.container(border=True, key='agent_panel'):
         st.markdown(':material/auto_awesome: **Ask FinSight**')
-        talking = conversation(wf, step)
+        conversation(wf, step)
         question = st.chat_input('Ask anything about your data', key='agent_question_' + step, max_chars=1000)
         with st.container(horizontal=True, key='agent_ideas'):
             if step in PLAN_LABEL and not has_card and st.button(PLAN_LABEL[step], key='agent_plan_' + step, icon=':material/auto_awesome:'):
                 request(wf, step, PLAN_REQUEST[step], shown=PLAN_LABEL[step].replace('Ask the agent', 'Please tell me').replace('Please tell me to', 'Please')); st.rerun()
-            if not talking:
-                for i, idea in enumerate(suggestions(wf, step)):
-                    if st.button(idea, key=f'agent_idea_{step}_{i}', type='tertiary'): question = idea
+            for i, idea in enumerate(suggestions(wf, step)):
+                if st.button(idea, key=f'agent_idea_{step}_{i}', type='tertiary'): question = idea
         if question and question.strip():
             request(wf, step, question); st.rerun()
 

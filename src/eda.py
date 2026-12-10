@@ -65,6 +65,7 @@ def chart_columns(frame, schema=None):
 
 
 def findings(frame, schema=None):
+    from src.preprocessing import is_year
     frame=frame[chart_columns(frame,schema)]
     if frame.empty or not len(frame.columns):
         return ['No observations or columns remain. Review your Inspect decisions.']
@@ -73,20 +74,22 @@ def findings(frame, schema=None):
     result.append(f'{col} has the most empty values ({missing[col]:.1%}).' if missing[col] else 'There are no empty cells in the reviewed table.')
     corr, pairs = correlations(frame)
     if pairs:
-        a,b,r = pairs[0]; result.append(f'{a} and {b} have the strongest numeric association (correlation {r:.2f}); this does not establish cause and effect.')
+        a,b,r = pairs[0]; result.append(f'{a} and {b} move together most strongly (correlation {r:.2f}). This alone does not show that one causes the other.')
     cats = [c for c in frame if c not in numeric_columns(frame) and frame[c].notna().any()]
     if cats:
         col = min(cats, key=lambda c: frame[c].nunique())
         counts = frame[col].astype(str).where(frame[col].notna()).value_counts()
         result.append(f'In {col}, the most common populated value is {counts.index[0]} ({counts.iloc[0] / frame[col].notna().sum():.1%} of populated rows).')
-    nums = numeric_columns(frame)
+    nums = [c for c in numeric_columns(frame) if not is_year(frame, c)] or numeric_columns(frame)
+    years = [c for c in frame if is_year(frame, c)]
+    if years: result.append(f'The records are ordered over time, from {int(frame[years[0]].min())} to {int(frame[years[0]].max())}.')
     if nums:
         col = nums[0]; s = frame[col].dropna()
         if len(s): result.append(f'{col} has a median of {s.median():,.2f}, with values from {s.min():,.2f} to {s.max():,.2f}.')
     if len(result) < 3:
         result.append(f'{sum(frame[c].nunique() <= 1 for c in frame):,} columns have at most one populated value.')
     if len(result)<3: result.append('Category frequencies describe associations; they do not establish causes.')
-    return result[:4]
+    return result[:5]
 
 
 def style(fig):

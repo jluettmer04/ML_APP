@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
-from sklearn.model_selection import GridSearchCV,StratifiedKFold,KFold,train_test_split,ParameterGrid,cross_val_predict
+from sklearn.model_selection import GridSearchCV,StratifiedKFold,KFold,TimeSeriesSplit,train_test_split,ParameterGrid,cross_val_predict
 from sklearn.inspection import permutation_importance
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
@@ -28,12 +28,18 @@ def training_data(wf):
     return X,y,classes.tolist(),'Balanced accuracy'
 
 
-def cv_for(y,task):
+def cv_for(y,task,ordered=False):
     if task=='Classification':
         if min(np.unique(y,return_counts=True)[1])<5:raise ValueError('Five-fold classification needs at least five training rows in every class. Add data or revise the problem.')
         return StratifiedKFold(n_splits=5,shuffle=True,random_state=RANDOM_STATE)
     if len(y)<5:raise ValueError('Five-fold validation needs at least five training rows.')
+    # Over time, every check must learn from the past and predict what came later.
+    if ordered and len(y)>=30:return TimeSeriesSplit(n_splits=5)
     return KFold(n_splits=5,shuffle=True,random_state=RANDOM_STATE)
+
+
+def over_time(wf):
+    return bool(wf.split_indices) and wf.split_indices.get('strategy')=='Date' and wf.problem['task']=='Regression'
 
 
 def scoring_for(metric):
@@ -54,8 +60,8 @@ def train_models(wf,keys,progress=lambda *args:None):
     if not wf.is_unlocked('train'):raise ValueError('Complete Prepare first.')
     if test_was_used(wf):raise ValueError('Final test has already been revealed for this split. Models are locked.')
     if wf.problem['task']=='Clustering':return train_clusters(wf,progress)
-    X,y,classes,metric=training_data(wf);task=wf.problem['task'];positions=tuning_positions(y,task)
-    sampleX=X.iloc[positions];sampley=y[positions];folds=cv_for(sampley,task);models=registry(task)
+    X,y,classes,metric=training_data(wf);task=wf.problem['task'];positions=np.sort(tuning_positions(y,task)) if over_time(wf) else tuning_positions(y,task)
+    sampleX=X.iloc[positions];sampley=y[positions];folds=cv_for(sampley,task,over_time(wf));models=registry(task)
     selected=list(dict.fromkeys(['baseline']+list(keys)))
     if any(key not in models for key in selected):raise ValueError('Choose available models.')
     wf.invalidate_from('train')
@@ -90,6 +96,23 @@ def recommend(wf):
     value=good[best]['mean'];margin=good[best]['se']
     eligible=[k for k,r in good.items() if r['mean']<=value+margin+1e-12] if lower else [k for k,r in good.items() if r['mean']>=value-margin-1e-12]
     return min(eligible,key=lambda k:(good[k]['simplicity'],good[k]['mean'] if lower else -good[k]['mean']))
+
+
+def too_good(wf,key):
+    """A near-perfect validation score usually means that an input already contains the answer."""
+    record=wf.trained_results.get(key,{});base=wf.trained_results.get('baseline',{})
+    if key=='baseline' or record.get('status')!='ok' or 'mean' not in record:return False
+    if record['metric']=='RMSE':return base.get('status')=='ok' and base['mean']>0 and record['mean']<=.15*base['mean']
+    return record['mean']>=.99
+
+
+def scoreboard(wf,best=None):
+    """Successful models, best first, in words a reader understands."""
+    good=[(k,r) for k,r in wf.trained_results.items() if r['status']=='ok' and 'mean' in r]
+    if not good:return pd.DataFrame()
+    lower=good[0][1]['metric']=='RMSE';name='Typical error (RMSE)' if lower else good[0][1]['metric']
+    good.sort(key=lambda item:item[1]['mean'] if lower else -item[1]['mean'])
+    return pd.DataFrame([{'Model':('★ ' if k==best else '')+r['label'],name:r['mean'],'Uncertainty (±)':r['se']} for k,r in good])
 
 
 def importance(wf,key):

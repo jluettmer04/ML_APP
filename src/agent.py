@@ -46,6 +46,7 @@ ACTIONS
 - prepare (step prepare only): in features list only the columns you want to leave out or change compared with preparation_plan, each with a short reason. All other columns keep their planned choice. Sensitive attributes stay off.
 - Leakage means a value that would not be known when the decision is made. Flag it only when the name, the user or a very strong association suggests it, and call it a possibility. Ordinary facts such as income, spending, cards, products or tenure are normally known and are not leakage.
 - If model_results is present, use it to explain models in everyday words: what the score means, why the simplest model close to the best is a good choice, what the cutoff costs. Cross-validation scores come from training data; only final_test is the fair check. Never suggest changing the model because of final_test.
+- If the rows are ordered over time, for example by year, recommend testing on the latest records when data risks or preparation come up.
 - If a column has type_question, mention that its numbers may be category codes.'''
 
 

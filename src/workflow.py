@@ -22,7 +22,7 @@ STEPS = (
     Step("compare", "Compare & choose", "Model", "compare_arrows", "Compare validation results and choose one model to take forward.", "One model selected without using the test data"),
     Step("cutoff", "Decide cutoff", "Decide", "balance", "Balance the cost of missed outcomes against unnecessary interventions.", "A decision cutoff based on validation predictions, when applicable"),
     Step("test", "Final test", "Decide", "verified", "Assess your chosen model once on the data held aside.", "A final assessment of the chosen model"),
-    Step("predict", "Predict new customers", "Decide", "person_search", "Apply your chosen approach to new cases and review the results.", "Predictions for new cases with decision context"),
+    Step("predict", "Predict new cases", "Decide", "person_search", "Apply your chosen approach to new cases and review the results.", "Predictions for new cases with decision context"),
     Step("report", "Report", "Report", "description", "Bring your findings, assumptions and limitations into one report.", "A reviewable record of your analysis"),
 )
 BY_KEY = {step.key: step for step in STEPS}
