@@ -34,7 +34,9 @@ def theme():
     [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {font-size: .85rem;}
     .st-key-agent_panel, .st-key-agent_proposal {background: SURFACE; border-radius: 12px; box-shadow: 0 2px 8px rgba(11,31,58,.035);}
     .st-key-agent_proposal {border-left: 3px solid PRIMARY;}
-    .st-key-agent_ideas {gap: .25rem 1.25rem; align-items: center;}
+    .st-key-agent_ideas {gap: .5rem; align-items: center;}
+    .st-key-agent_ideas button[kind="tertiary"] {border: 1px solid BORDER; border-radius: 999px; padding: .3rem .9rem; background: SURFACE;}
+    .st-key-agent_ideas button[kind="tertiary"]:hover {border-color: PRIMARY; color: PRIMARY;}
     .stAppDeployButton {display:none;}
     @media (max-width: 1000px) {
       .st-key-use_cases [data-testid="stHorizontalBlock"], .st-key-kpis [data-testid="stHorizontalBlock"], .st-key-workflow_cards [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}

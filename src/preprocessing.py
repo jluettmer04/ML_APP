@@ -50,7 +50,15 @@ def build_pipeline(frame,features,schema):
 
 def ordered_dates(frame,schema):
     roles=dict(zip(schema.Column,schema['Use as']))
-    return [c for c in frame if roles.get(c)=='Date' and frame[c].notna().all() and frame[c].nunique()>3 and (frame[c].is_monotonic_increasing or frame[c].is_monotonic_decreasing)]
+    dates=[c for c in frame if roles.get(c)=='Date' and frame[c].notna().all() and frame[c].nunique()>3 and (frame[c].is_monotonic_increasing or frame[c].is_monotonic_decreasing)]
+    return dates or [c for c in frame if roles.get(c)!='Ignore' and is_year(frame,c)]
+
+
+def is_year(frame,column):
+    """A column of calendar years, with the rows already sorted by it: records over time."""
+    s=frame[column]
+    if not any(w in ('year','yr','years') for w in name_words(column)) or not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s) or s.isna().any():return False
+    return bool(s.nunique()>3 and s.between(1800,2100).all() and (s.astype(float)%1==0).all() and (s.is_monotonic_increasing or s.is_monotonic_decreasing))
 
 
 def make_split(frame,problem,strategy,date_column,random_state):
@@ -61,7 +69,7 @@ def make_split(frame,problem,strategy,date_column,random_state):
     eligible=positions[frame[target].notna().to_numpy()]
     if len(eligible)<5: raise ValueError('Keep at least five rows with a target before reserving a test set.')
     if strategy=='Date':
-        if date_column not in frame or not pd.api.types.is_datetime64_any_dtype(frame[date_column]):
+        if date_column not in frame or not (pd.api.types.is_datetime64_any_dtype(frame[date_column]) or is_year(frame,date_column)):
             raise ValueError('Choose a confirmed date column for a time split.')
         dates=frame.iloc[eligible][date_column]
         if dates.isna().any(): raise ValueError('Some split dates are empty. Correct them or use a random split.')
@@ -135,11 +143,11 @@ def preparation_recommendations(wf):
         words=name_words(c)
         sensitive=is_sensitive(words)
         post=bool(words & {'after','post','chargeoff','paid','duration'})
-        use=True;reason='Available input; confirm that it is known when the decision is made.'
+        use=True;reason='No problem found.'
         if c==target:use=False;reason='This is the outcome to predict, not an input.'
         elif roles.get(c) in ('Identifier','Ignore'):use=False;reason='Reference code or ignored field; leave it out to avoid memorizing records.'
-        elif sensitive:use=False;reason='Sensitive attribute: off by default for credit decisions. Review relevance, fairness and your applicable policy before including it.'
-        elif c in leakage or c in flags or post:use=False;reason='Possible leakage: would you know this value at decision time? Confirm availability before including it.'
+        elif sensitive:use=False;reason='Sensitive attribute: off by default. Check fairness and your policy before using it.'
+        elif c in leakage or c in flags or post:use=False;reason='Possible leakage: would you already know this value when you decide?'
         elif frame[c].nunique()<=1:use=False;reason='No variation in the current analysis sample.'
         elif roles.get(c)=='Date':use=False;reason='Use this for a time split if appropriate; exclude as an input by default.'
         elif roles.get(c)=='Text' and frame[c].nunique()>100:use=False;reason='Many distinct text values; review whether this is a reference or free text.'

@@ -2,6 +2,7 @@ import streamlit as st
 import plotly.express as px
 from src import ui
 from src.eda import findings, numeric_columns, correlations, one_variable, two_variables, style, COLORS, chart_columns, compare_outcome
+from src.preprocessing import is_year
 
 wf = st.session_state.wf
 
@@ -23,12 +24,16 @@ def render():
     frame = wf.analysis_df
     frame = frame[chart_columns(frame,wf.column_types)]
     ui.header('What is in this data?', 'Explore distributions and associations in the data you chose to keep.', 3)
-    st.caption('This is an initial descriptive review before a train/test split. It does not estimate future model performance; a held-out test set must remain untouched once created.')
+    st.caption('A first look at your data. It does not say yet how well a model will predict.')
     if frame.empty or not len(frame.columns):
         st.info('No descriptive columns remain. Review the types in Upload.')
         if st.button('Continue to define problem',type='primary'):
             wf.complete('explore');st.switch_page(st.session_state.pages['define'])
         return
+    # Start with something worth seeing: a varied number, and time on the horizontal axis if there is one.
+    years=[c for c in frame if is_year(frame,c)]
+    useful=[c for c in numeric_columns(frame) if c not in years and frame[c].nunique()>10] or list(frame.columns)
+    for name,value in (('one',useful[0]),('x',years[0] if years else useful[0]),('y',useful[0] if years else useful[min(1,len(useful)-1)])):wf.explore_settings.setdefault(name,value)
     with st.container(border=True):
         st.markdown('**Key findings**')
         st.markdown('\n'.join('- ' + finding for finding in findings(frame,wf.column_types)))

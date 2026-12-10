@@ -17,7 +17,7 @@ def results_summary(wf):
     models=[]
     fields=('status','label','reason','metric','mean','se','fold_scores','params','simplicity','tuning_rows','training_rows','combinations','importance','k','inertia','silhouette')
     for key,record in wf.trained_results.items():models.append({'key':key,**{k:record[k] for k in fields if k in record}})
-    summary={'training':{'source':'training_only','models':models},'chosen_model':wf.chosen_model,'cutoff':{'value':wf.cutoff,'costs':wf.costs,'analysis':wf.cutoff_result,'fixed':wf.is_complete('cutoff')},'final_test':{k:v for k,v in wf.test_result.items() if k!='curves'} if isinstance(wf.test_result,dict) else wf.test_result}
+    summary={'training':{'source':'training_only','models':models},'chosen_model':wf.chosen_model,'cutoff':{'value':wf.cutoff,'costs':wf.costs,'analysis':wf.cutoff_result,'fixed':wf.is_complete('cutoff')},'final_test':{k:v for k,v in wf.test_result.items() if k not in ('curves','points')} if isinstance(wf.test_result,dict) else wf.test_result}
     if wf.problem and wf.problem['task']=='Clustering' and wf.chosen_model:
         # Aggregate numeric group profiles only; never export category labels or record assignments.
         from src.training import cluster_profiles

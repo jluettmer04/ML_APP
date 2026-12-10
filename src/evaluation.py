@@ -48,8 +48,8 @@ def curve_points(y,p,limit=300):
 def held_up(cv_mean,test_value,metric):
     if test_value is None:return 'The test sample has no usable score for this metric; no comparison can be made.'
     worse=test_value>cv_mean*1.15 if metric=='RMSE' else test_value<cv_mean-.05
-    if worse:return 'Performance weakened on the held-out sample; the training validation result was optimistic. Keep the fixed model and decision rule, and investigate with new data.'
-    return 'Performance held up on this held-out sample within the stated comparison tolerance; this is an independent check, not a guarantee for future records.'
+    if worse:return 'The model did worse on new data than during training. Treat its predictions with care.'
+    return 'The model did about as well on new data as during training. That is a good sign, not a guarantee.'
 
 
 def final_test(wf):
@@ -82,6 +82,8 @@ def final_test(wf):
         elif metric=='RMSE':
             predicted=fitted.predict(testX);testy=actual.to_numpy(dtype=float)
             result.update(rmse=float(root_mean_squared_error(testy,predicted)),mae=float(mean_absolute_error(testy,predicted)),r2=float(r2_score(testy,predicted)) if len(testy)>1 else None)
+            keep=np.unique(np.linspace(0,len(testy)-1,min(1000,len(testy))).astype(int))
+            result['points']={'actual':testy[keep].tolist(),'predicted':np.asarray(predicted,dtype=float)[keep].tolist()}
             result['score']=result['rmse']
         else:
             mapping={v:i for i,v in enumerate(classes)}
