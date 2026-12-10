@@ -29,8 +29,8 @@ SILENT_STEPS = ('home', 'upload')
 # --- asking -----------------------------------------------------------------------------------
 def request(wf, step, question, shown=None, chat=True):
     """Ask the agent after an explicit user action; keep the conversation and any real proposal."""
-    with st.status('FinSight is working on it…', expanded=True) as status:
-        try: answer = ask(wf, step, question, progress=lambda message: st.write(message))
+    with st.status('FinSight is thinking…', expanded=False) as status:
+        try: answer = ask(wf, step, question, progress=lambda message: status.update(label=message + '…'))
         except ValueError as exc: answer = {'notice': str(exc)}
         except Exception: answer = {'notice': 'That question could not be processed. Please try it in other words.'}
         status.update(label='Done', state='complete', expanded=False)
@@ -60,6 +60,11 @@ def apply_proposal(wf, step, answer):
         draft = {'task': plan['task'], 'target': plan['target'], 'event': plan['event'], 'leakage': [x['column'] for x in plan['leakage']]}
         if validate_problem(wf, draft): raise ValueError('The proposal is no longer valid.')
         wf.update_problem_draft(**draft)
+        if not wf.problem_goal.strip():
+            # The plan came from a question in the help panel, so it is also the goal.
+            wf.problem_goal = plan['suggestion'].strip()[:1000]
+            st.session_state.pop('problem_goal_widget', None)
+            wf.agent_latest[step] = {'context': context_key(wf, step), 'answer': answer}
         for key in list(st.session_state):
             if key.startswith('problem_manual_'): st.session_state.pop(key, None)
     elif plan['action'] == 'inspect':
@@ -78,7 +83,7 @@ def apply_proposal(wf, step, answer):
     wf.agent_accepted.add(context_key(wf, step))
 
 
-def _accept(wf, step, answer):
+def accept(wf, step, answer):
     from src import ui
     action = answer['plan']['action']
     if action in ('problem', 'inspect'):
@@ -218,12 +223,12 @@ def proposal(wf, step):
             if out: st.caption('Left out: ' + ', '.join(text(c) for c in out[:12]) + (f' and {len(out) - 12} more' if len(out) > 12 else ''))
         if answer.get('caution'): st.caption(':material/schedule: ' + text(answer['caution']))
         for error in answer.get('validation_errors', []): st.warning(error)
-        if accepted: st.success('Accepted. Check the result below and confirm this step.', icon=':material/check:')
+        if accepted and step != 'define': st.success('Accepted. Check the result below and confirm this step.', icon=':material/check:')
         with st.container(horizontal=True):
             if not accepted and st.button('Accept', key='agent_accept_' + step, type='primary', disabled=bool(answer.get('validation_errors'))):
-                try: _accept(wf, step, answer); st.rerun()
+                try: accept(wf, step, answer); st.rerun()
                 except ValueError as exc: st.warning(str(exc))
-            if st.button('Change', key='agent_change_' + step):
+            if step != 'define' and st.button('Change', key='agent_change_' + step):
                 st.session_state['agent_manual_' + step] = True; st.rerun()
             if st.button('Ask why', key='agent_why_' + step):
                 request(wf, step, 'Explain in plain words why you suggested this, and what could speak against it: ' + plan['suggestion'], shown='Why do you suggest this?'); st.rerun()
@@ -263,17 +268,22 @@ def panel(step):
     answer = current(wf, step)
     has_card = step == 'define' or bool(answer and answer.get('plan') and answer['plan']['action'] != 'guide')
     with st.container(border=True, key='agent_panel'):
-        st.markdown(':material/auto_awesome: **Your AI analyst**')
-        if not any(e.get('data') == data_key(wf) for e in wf.chat_history): st.caption('I know your data. Ask me anything, or pick a question.')
+        st.markdown(':material/help: **Need help?**')
+        st.caption('Optional. Ask FinSight about your data, or pick a question.')
         conversation(wf, step)
+        working = st.container()
         question = st.chat_input('Ask anything about your data', key='agent_question_' + step, max_chars=1000)
         with st.container(key='agent_ideas'):
             if step in PLAN_LABEL and not has_card and st.button(PLAN_LABEL[step], key='agent_plan_' + step, icon=':material/auto_awesome:', width='stretch'):
-                request(wf, step, PLAN_REQUEST[step], shown=PLAN_LABEL[step].replace('Ask the agent', 'Please tell me').replace('Please tell me to', 'Please')); st.rerun()
+                with working: request(wf, step, PLAN_REQUEST[step], shown=PLAN_LABEL[step].replace('Ask the agent', 'Please tell me').replace('Please tell me to', 'Please'))
+                st.rerun()
             for i, idea in enumerate(suggestions(wf, step)):
                 if st.button(idea, key=f'agent_idea_{step}_{i}', type='tertiary', width='stretch'): question = idea
         if question and question.strip():
-            request(wf, step, question); st.rerun()
+            with working:
+                with st.chat_message('user', avatar=':material/person:'): st.markdown(text(question))
+                request(wf, step, question)
+            st.rerun()
 
 
 def proposal_card(step):

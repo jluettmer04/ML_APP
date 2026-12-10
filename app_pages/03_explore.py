@@ -27,7 +27,7 @@ def render():
     st.caption('A first look at your data. It does not say yet how well a model will predict.')
     if frame.empty or not len(frame.columns):
         st.info('No descriptive columns remain. Review the types in Upload.')
-        if st.button('Continue to define problem',type='primary'):
+        if ui.next_button('explore'):
             wf.complete('explore');st.switch_page(st.session_state.pages['define'])
         return
     # Start with something worth seeing: a varied number, and time on the horizontal axis if there is one.
@@ -77,6 +77,6 @@ def render():
                 import pandas as pd
                 st.dataframe(pd.DataFrame(flagged,columns=['First column','Second column','Correlation']),hide_index=True,height=200)
             else: st.caption('No numeric pairs have absolute correlation above 0.8.')
-    if st.button('Continue to define problem',type='primary',icon=':material/arrow_forward:'):
+    if ui.next_button('explore'):
         wf.complete('explore'); st.switch_page(st.session_state.pages['define'])
 render()

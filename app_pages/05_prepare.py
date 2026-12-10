@@ -31,7 +31,7 @@ def render():
         if st.button('Change preparation plan'):
             ui.apply_change('prepare',wf.reopen_preparation,'Changing input choices resets later modeling work. Your reserved training and test rows stay the same.')
         show_summary()
-        if st.button('Continue to Train & tune',type='primary',icon=':material/arrow_forward:'):
+        if ui.next_button('prepare'):
             st.switch_page(st.session_state.pages['train'])
         return
     frame=wf.analysis_df
@@ -76,12 +76,12 @@ def render():
                     st.session_state.prepare_date=date if date in date_options else date_options[0]
                     date=st.selectbox('Date used for the split',date_options,key='prepare_date',on_change=split_changed,args=('date_column','prepare_date'))
             st.caption(f'80% of the rows train the model, 20% are locked away for one fair test.')
-        if st.button('Create training split',type='primary',icon=':material/lock:',disabled=not features or (strategy=='Date' and date is None)):
+        if ui.next_button('prepare','Create training split',icon=':material/lock:',disabled=not features or (strategy=='Date' and date is None),hint='Choose at least one input and a way to divide the rows.'):
             try:wf.create_split(strategy,date);st.rerun()
             except ValueError as exc:st.error(str(exc))
     else:
         show_summary(features)
-        if st.button('Confirm preparation and continue',type='primary',icon=':material/arrow_forward:',disabled=not features):
+        if ui.next_button('prepare','Confirm and continue',disabled=not features,hint='Keep at least one input.'):
             try:
                 wf.confirm_preparation(features);st.switch_page(st.session_state.pages['train'])
             except ValueError as exc:st.error(str(exc))

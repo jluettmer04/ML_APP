@@ -160,19 +160,19 @@ def many_cases(model):
 def render():
     if not wf.is_unlocked('predict'): ui.placeholder('predict'); return
     ui.header('Predict new cases' if wf.problem['task'] != 'Clustering' else 'Assign new cases to a group', 'Enter one case or upload a whole list, then predict.', 10)
-    if (wf.test_result or {}).get('failed'): st.error('The final test could not be completed, so predictions are not available. Review the earlier steps.'); return
+    if (wf.test_result or {}).get('failed'): st.error('The final test could not be completed, so predictions are not available. Review the earlier steps.'); ui.next_button('predict', disabled=True); return
     try:
         fresh = not (isinstance(wf.predictions, dict) and wf.predictions.get('model') == wf.chosen_model)
         if fresh:
             with st.spinner('Training the final model on all your data…'): model = prepare_final_model(wf)
         else: model = prepare_final_model(wf)
-    except ValueError as exc: st.error(str(exc)); return
+    except ValueError as exc: st.error(str(exc)); ui.next_button('predict', disabled=True); return
     if model['kind'] != 'clustering': st.caption(f":material/verified: {wf.trained_results[wf.chosen_model]['label']}, retrained on all {model['rows']:,} records with a known outcome. Its quality estimate stays the one from the final test.")
     frame = wf.reviewed_df
     single, batch = st.tabs([':material/person: One case', ':material/table_view: Many cases'])
     with single: one_case(model, frame)
     with batch: many_cases(model)
-    if st.button('Continue to report', type='primary' if model['single'] or model['batch'] else 'secondary', icon=':material/arrow_forward:'):
+    if ui.next_button('predict', 'Continue to report', kind='primary' if model['single'] or model['batch'] else 'secondary'):
         wf.complete('predict'); st.switch_page(st.session_state.pages['report'])
 
 

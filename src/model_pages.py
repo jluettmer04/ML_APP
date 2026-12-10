@@ -84,18 +84,24 @@ def render_train():
         _,_,_,metric=training_data(wf)
         st.caption(f'Each model is checked with five-fold cross-validation and tuned automatically. Score: {SCORES[metric]}. A simple baseline is always included for comparison.'+(' Your records are ordered over time, so every check learns from earlier records and predicts later ones.' if over_time(wf) else ''))
         if len(wf.analysis_df)>10000:st.info('Tuning uses a reproducible 10,000-row training sample. The final fit and cutoff predictions use all training rows.')
-    label='Find customer groups' if cluster else 'Train selected models'
-    if st.button(label,type='secondary' if wf.is_complete('train') else 'primary',disabled=frozen,icon=':material/model_training:'):
+    done=wf.is_complete('train');slot=st.container()
+    if done and slot.button('Train again',disabled=frozen,icon=':material/model_training:'):start=True
+    else:start=False
+    body=st.container()
+    if done:
+        if ui.next_button('train'):st.switch_page(st.session_state.pages['compare'])
+    elif ui.next_button('train','Find groups' if cluster else 'Train selected models',disabled=frozen or not (cluster or keys),hint='Choose at least one model.',icon=':material/model_training:'):start=True
+    if start:
         try:
-            if ui.apply_change('train',lambda:run_with_progress(wf,keys)):st.rerun()
-        except ValueError as exc:st.error(str(exc))
+            with slot:changed_now=ui.apply_change('train',lambda:run_with_progress(wf,keys))
+            if changed_now:st.rerun()
+        except ValueError as exc:slot.error(str(exc))
     if wf.trained_results:
-        if cluster:cluster_charts(wf)
-        else:score_table(wf)
-        for record in wf.trained_results.values():
-            if record['status']=='failed':st.warning(record['label']+': '+record['reason'])
-    if wf.is_complete('train') and st.button('Continue to Compare',type='primary',icon=':material/arrow_forward:'):
-        st.switch_page(st.session_state.pages['compare'])
+        with body:
+            if cluster:cluster_charts(wf)
+            else:score_table(wf)
+            for record in wf.trained_results.values():
+                if record['status']=='failed':st.warning(record['label']+': '+record['reason'])
 
 
 def cluster_charts(wf):
@@ -113,7 +119,7 @@ def render_compare():
     if not wf.is_unlocked('compare'):ui.placeholder('compare');return
     ui.header('Which model should we use?','Check the recommendation, then confirm a model.',7)
     good=[k for k,r in wf.trained_results.items() if r['status']=='ok']
-    if not good:st.info('Return to Train & tune and complete a model.');return
+    if not good:st.info('Return to Train & tune and complete a model.');ui.next_button('compare',disabled=True,hint='Train a model first.');return
     cluster=wf.problem['task']=='Clustering';frozen=test_was_used(wf)
     suggested=recommend(wf)
     if cluster:
@@ -142,8 +148,8 @@ def render_compare():
         except Exception:st.info('Factor importance could not be calculated for this model. Its validation results remain available.')
     if frozen:
         st.info('The chosen model is fixed because Final test has already been revealed.')
-        if st.button('View fixed decision rule',type='primary'):st.switch_page(st.session_state.pages['cutoff'])
-    elif st.button('Use these groups and continue' if cluster else 'Confirm model and continue',type='primary',icon=':material/arrow_forward:'):
+        if ui.next_button('compare'):st.switch_page(st.session_state.pages['cutoff'])
+    elif ui.next_button('compare','Use these groups and continue' if cluster else 'Confirm model and continue'):
         try:
             def accept():
                 choose_model(wf,selected)
@@ -159,7 +165,7 @@ def render_cutoff():
     _,_,_,metric=training_data(wf);binary=metric=='ROC AUC';frozen=test_was_used(wf)
     if not binary:
         st.info('Groups need no cutoff and no final test, so you can go straight on.' if wf.problem['task']=='Clustering' else 'A cutoff is only needed for yes or no outcomes, so you can go straight to the final test.')
-        if st.button('Continue',type='primary'):
+        if ui.next_button('cutoff'):
             try:
                 if not wf.is_complete('cutoff'):confirm_cutoff(wf)
                 if wf.problem['task']=='Clustering':final_test(wf)
@@ -198,8 +204,8 @@ def render_cutoff():
     else:st.caption('Example: 5 and 1 means that missing a case hurts five times as much as a false alarm.')
     if frozen:
         st.info('The final test is done, so the model and cutoff are locked.')
-        if st.button('View Final test',type='primary'):st.switch_page(st.session_state.pages['test'])
-    elif st.button('Use this cutoff and continue',type='primary',disabled=analysis is None,icon=':material/lock:'):
+        if ui.next_button('cutoff'):st.switch_page(st.session_state.pages['test'])
+    elif ui.next_button('cutoff','Use this cutoff and continue',disabled=analysis is None,hint='Find the cheapest cutoff first.',icon=':material/lock:'):
         try:
             if ui.apply_change('cutoff',lambda:confirm_cutoff(wf,analysis)):st.switch_page(st.session_state.pages['test'])
         except ValueError as exc:st.error(str(exc))
@@ -248,13 +254,13 @@ def render_final_test():
     ui.header('How good is the model on new data?','Run the test once. It uses records the model has never seen.' if wf.test_result is None else 'Read the result, then continue to predictions.',9)
     if wf.problem['task']=='Clustering':
         st.info('Groups have no right or wrong answer, so there is no final test.')
-        if st.button('Continue',type='primary'):
+        if ui.next_button('test'):
             final_test(wf);st.switch_page(st.session_state.pages['predict'])
         return
     if wf.test_result is None:
         st.info('This can be done only once. If you could try again and again, the result would no longer be fair.')
         if test_was_used(wf):st.warning('This held-out sample has already been used. Repeat evaluation is blocked.')
-        if st.button('Run final test once',type='primary',disabled=test_was_used(wf),icon=':material/verified:'):
+        if ui.next_button('test','Run final test once',disabled=test_was_used(wf),hint='The test was already used.',icon=':material/verified:'):
             try:
                 with st.spinner('Testing the model on the locked rows…'):final_test(wf)
                 st.rerun()
@@ -262,7 +268,7 @@ def render_final_test():
             except Exception:st.error('The chosen pipeline could not fit the training data. The test was not opened if fitting failed.')
         return
     result=wf.test_result
-    if result.get('failed'):st.error(result['notice']);return
+    if result.get('failed'):st.error(result['notice']);ui.next_button('test',disabled=True,hint='The test could not be completed.');return
     weaker=result['comparison'].startswith('The model did worse') or result.get('score') is None
     (st.warning if weaker else st.success)(result['comparison'],icon=':material/trending_down:' if weaker else ':material/check_circle:')
     if too_good(wf,wf.chosen_model):st.warning('This is almost too good to be true. One of the inputs may already contain the answer.',icon=':material/warning:')
@@ -287,7 +293,7 @@ def render_final_test():
         ui.metrics([('Test balanced accuracy',f"{result['balanced_accuracy']:.3f}"),('Accuracy',f"{result['accuracy']:.1%}"),('F1 score (average)',f"{result['f1']:.3f}")])
         st.dataframe(pd.DataFrame(result['confusion_matrix'],index=result['class_tokens'],columns=result['class_tokens']),width='stretch')
     st.caption(f"{result['metric']} during training: {number(result['cv_mean'])} (± {number(result['cv_se'])}). On new data: {number(result['score'])}. About as well means at most 0.05 lower, or an RMSE at most 15% higher.")
-    if st.button('Continue to predictions',type='primary',icon=':material/arrow_forward:'):st.switch_page(st.session_state.pages['predict'])
+    if ui.next_button('test','Continue to predictions'):st.switch_page(st.session_state.pages['predict'])
 
 
 def render_decision_route(default):
