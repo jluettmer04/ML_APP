@@ -27,15 +27,6 @@ Our **presentation and grader testing example** uses the public **[UCI Default o
 **Presentation question:** *Can we predict whether a customer will default on their next credit-card payment based on past payment and account information?*  
 **Target column:** `default payment next month` (`1` = default; `0` = no default).
 
-### Prepare the original UCI Excel file before upload
-
-The original UCI `.xls` workbook includes an extra title row above the actual column headings. **For the uploaded eight-step version of FinSight, prepare a clean CSV first:**
-
-1. Open `data/default_of_credit_card_clients_original.xls` in Excel and select the worksheet with customer records.
-2. Delete only the extra top title row so that **the first row contains column names**, starting with `ID`, `LIMIT_BAL`, `SEX` and ending with `default payment next month`.
-3. Save that sheet as **CSV UTF-8 (comma-delimited)**, for example `default_credit_clients_clean.csv`. Keep the 30,000 customer rows and all 25 columns.
-4. Upload the cleaned CSV in FinSight. The app supports Excel files too, but this CSV preparation avoids the original workbook's header-format issue.
-
 **Do not use `ID` as a predictor**, and do not include the target column among the predictors. For the classroom exercise, use historical account variables such as `LIMIT_BAL`, `PAY_0` through `PAY_6`, `BILL_AMT1`–`BILL_AMT6`, and `PAY_AMT1`–`PAY_AMT6`. Exclude demographic attributes from the default lending-related model and discuss their fairness implications separately.
 
 ### Step-by-step test of the deployed eight-step app
@@ -148,27 +139,37 @@ Predictions, model scores, and charts reflect the data and settings actually use
 
 ## 4. AI advisor: what it does and does not do
 
-FinSight's sidebar chatbot is accessible from every page. Conversation history and basic analysis state are shared within the current Streamlit session. When a live OpenAI key is configured, the advisor receives **column-level profiles, selected settings, aggregate target counts and computed model summaries**, not the raw dataset rows. User-entered chat text is sent to the API provider.
-
-Without an API key or when the service is unavailable, the app falls back to **rule-based educational guidance**, which is more limited. The chatbot **does not autonomously change model settings, create an arbitrary chart on request, or generate numerical model results** in this version; model calculations and plots come from the Python application.
+FinSight's optional AI assistant helps users understand their datasets, recommend analytical approaches, interpret model results, and explore data through supported visualizations. The AI can request validated calculations and charts, while Python performs the actual data processing. The assistant does not execute arbitrary generated Python code or independently change confirmed model settings.
 
 For finance use, upload only public, synthetic or appropriately anonymized data. FinSight is a **classroom demonstration**, not a production credit scoring or automated lending system.
 
-## 5. Source code organization
+
+## 5. Source Code Organization
 
 ```text
-app.py                 # Streamlit app and eight-step navigation
-app_pages/              # Upload, explore, problem, prepare, models, train, results, advisor
-src/dataio.py           # Read and profile CSV / XLS / XLSX
-src/modeling.py         # scikit-learn models, pipelines, evaluation and clustering
-src/chat.py             # Context-aware advisor and built-in fallback
-src/state.py            # Shared Streamlit session state
-src/report.py           # Markdown model report export
-data/                    # Sample datasets and attribution
-tests/                   # Data-input and model tests
-docs/                    # Architecture guide and manual test plan
-requirements.txt        # Python dependencies
+app.py                  Streamlit application and 11-step navigation
+app_pages/              Individual workflow pages (Upload through Report)
+
+src/dataio.py           Dataset upload, parsing, and validation
+src/eda.py              Exploratory data analysis
+src/problem.py          ML problem definition and validation
+src/preprocessing.py    Train-test splitting and preprocessing
+src/models.py           Machine learning algorithms and configurations
+src/training.py         Cross-validation, tuning, and model comparison
+src/decision.py         Classification cutoff and cost analysis
+src/evaluation.py       Final held-out test evaluation
+src/scoring.py          Predictions for new observations
+src/report.py           Report generation and HTML export
+src/agent.py            Context-aware AI assistant
+src/tools.py            Validated AI data-analysis tools
+src/state.py            Workflow and session-state management
+
+sample_data/            Built-in synthetic demonstration dataset
+tests/                  Automated testing
+docs/                   Technical documentation
+requirements.txt        Python dependencies
 ```
+
 
 ## 6. Limitations and responsible use
 
