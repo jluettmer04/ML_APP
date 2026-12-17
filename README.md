@@ -4,9 +4,6 @@
 **Built with:** Python, Streamlit, scikit-learn, pandas, Plotly, and optional OpenAI assistance
 
 **Live application:** [Open FinSight](https://ku-machinelearning-app.streamlit.app/)  
-**GitHub repository:** **[ADD THE FINAL TEAM REPOSITORY URL HERE]**
-
-> **Submission check:** These links must lead to the **same version of FinSight**. This README describes the eight-step application in the uploaded `BSAN_750_Agent_Project-main` source code. Before submitting, verify that the deployed application matches these instructions, or update this README to match the version deployed.
 
 ## 1. Project overview
 
@@ -26,7 +23,7 @@ FinSight is an educational, browser-based machine learning application designed 
 
 Our **presentation and grader testing example** uses the public **[UCI Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients)** dataset, which includes **30,000 historical credit-card account records**. This is one example of FinSight's classification workflow: **the app also supports regression and clustering with other suitable datasets**, as described above.
 
-**Sample file:** [`data/default_of_credit_card_clients_original.xls`](data/default_of_credit_card_clients_original.xls)  
+**Sample dataset:** [`default_of_credit_card_clients.xls`](data/default_of_credit_card_clients.xls)
 **Presentation question:** *Can we predict whether a customer will default on their next credit-card payment based on past payment and account information?*  
 **Target column:** `default payment next month` (`1` = default; `0` = no default).
 
@@ -157,55 +154,7 @@ Without an API key or when the service is unavailable, the app falls back to **r
 
 For finance use, upload only public, synthetic or appropriately anonymized data. FinSight is a **classroom demonstration**, not a production credit scoring or automated lending system.
 
-## 5. Run the application locally
-
-You need Python **3.10 or later** (Python 3.11 recommended).
-
-```bash
-git clone YOUR_FINAL_GITHUB_REPOSITORY_URL
-cd BSAN_750_Agent_Project
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-streamlit run app.py
-```
-
-If your repository directory has a different name, change the `cd` command accordingly. Streamlit normally opens the app at `http://localhost:8501`.
-
-The OpenAI integration is **optional**. For a hosted deployment, configure the API key privately under **Streamlit Community Cloud → App settings → Secrets** (do not commit secrets to GitHub):
-
-```toml
-OPENAI_API_KEY = "YOUR_PRIVATE_API_KEY"
-OPENAI_MODEL = "gpt-4o-mini"
-```
-
-With no API key, model training, visualizations, and built-in help still work.
-
-To run the automated checks:
-
-```bash
-python -m pytest -q
-```
-
-The uploaded source contains tests in `tests/test_dataio.py` and `tests/test_models.py` covering CSV/Excel reading and multiple ML operations.
-
-## 6. Deployment and grading verification
-
-This project is designed to run on **Streamlit Community Cloud** using `app.py` as the entry point and `requirements.txt` as the dependency list.
-
-Before submitting, complete every check:
-
-- [ ] The **live Streamlit URL** above opens without signing in or displaying an exception.
-- [ ] The **GitHub repository link** above points to the exact source version used by the live deployment.
-- [ ] This README is at the repository root and describes the pages in the deployed app accurately.
-- [ ] The UCI sample `.xls` is committed in `data/`; the README gives instructions for preparing its first header row as a CSV that can be uploaded.
-- [ ] A different browser, private browsing window, or computer can upload the cleaned UCI CSV and complete Steps 1–7.
-- [ ] At least one classification model trains successfully, metrics/plots display, and the report or prediction CSV downloads.
-- [ ] The AI advisor either responds with live AI or clearly uses the built-in fallback; **the core ML workflow must work without an API key**.
-- [ ] No private records, `.env` files, or API keys appear in the public repository.
-- [ ] The deployed application remains available **until grading is complete**.
-
-## 7. Source code organization
+## 5. Source code organization
 
 ```text
 app.py                 # Streamlit app and eight-step navigation
@@ -221,7 +170,7 @@ docs/                    # Architecture guide and manual test plan
 requirements.txt        # Python dependencies
 ```
 
-## 8. Limitations and responsible use
+## 6. Limitations and responsible use
 
 - This educational app is not certified for lending, financial compliance, fairness, privacy, calibration or production security.
 - Random splitting is not suitable for future forecasting or grouped/repeated observations without adapted validation.
