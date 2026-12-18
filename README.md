@@ -1,186 +1,158 @@
 # FinSight — AI-Assisted Machine Learning for Financial Analysis
 
-**BSAN 750 | Machine Learning Application Project**  
-**Built with:** Python, Streamlit, scikit-learn, pandas, Plotly, and optional OpenAI assistance
+**BSAN 750 | Machine Learning Application Project**
+**Built with:** Python, Streamlit, scikit-learn, pandas, Plotly and an OpenAI assistant
 
-**Live application:** [Open FinSight](https://ku-machinelearning-app.streamlit.app/)  
+**Live application:** [Open FinSight](https://ku-machinelearning-app.streamlit.app/) — no login or API key needed
+**Sample dataset:** [`sample_data/default_credit_clients_clean.csv`](sample_data/default_credit_clients_clean.csv) (30,000 credit-card customers)
 
 ## 1. Project overview
 
-FinSight is an educational, browser-based machine learning application designed to help business and financial analysts move from a spreadsheet to evidence-based insights **without writing code**. Users upload a tabular dataset, inspect its variables, describe a business problem, choose predictors and a suitable model, train and evaluate it, and explore the results. An optional AI advisor explains methods and model outputs in beginner-friendly language.
+FinSight is an educational, browser-based machine learning application that helps business and financial analysts move from a spreadsheet to an evidence-based decision **without writing code**. It guides the user through **11 fixed steps**: upload and check the data, define the question, prepare the inputs, train and tune several models, choose one, set a decision cutoff, test it once on held-out data, predict new cases and download a report.
 
-**Our learning objective:** Demonstrate and explain the complete ML workflow—not merely generate a prediction. FinSight separates **machine learning**, which computes predictions and evaluation metrics using scikit-learn, from **generative AI**, which provides explanations and suggestions. The AI does not invent model scores or train models itself.
+**Our learning objective:** demonstrate and explain the complete ML workflow, not merely produce a prediction. FinSight separates **machine learning**, which computes every prediction and metric with scikit-learn, from **generative AI**, which plans and explains. The AI never invents scores or trains models, and the user confirms every decision.
 
 ### Supported analyses
 
 | Analysis | Example question | Output |
 |---|---|---|
-| **Classification (supervised)** | Which customers are more likely to miss a payment? | Predicted categories/probabilities, confusion matrix, precision, recall, F1, ROC-AUC |
-| **Regression (supervised)** | Can we estimate a numerical financial outcome? | Predicted amounts, RMSE, MAE, R², actual-versus-predicted graph |
-| **Clustering (unsupervised)** | Are there groups with similar financial behavior? | K-Means labels, silhouette score, cluster profiles, PCA visualization |
+| **Classification (supervised)** | Which customers will miss their next payment? | Probabilities, cost-based cutoff, confusion matrix, ROC-AUC, accuracy, precision, recall, specificity, F1, log loss, ROC and precision–recall curves |
+| **Regression (supervised)** | What number can we expect, e.g. a price or a rate? | Predictions with a typical range, RMSE, MAE, MSE, MAPE, R², actual-versus-predicted and error plots |
+| **Clustering (unsupervised)** | Which customers are alike? | K-Means groups, elbow curve, silhouette score, group profiles |
 
-## 2. Presentation example: predict credit-card default vs. no default
+## 2. How to test the app (about 5 minutes)
 
-Our **presentation and grader testing example** uses the public **[UCI Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients)** dataset, which includes **30,000 historical credit-card account records**. This is one example of FinSight's classification workflow: **the app also supports regression and clustering with other suitable datasets**, as described above.
+Our presentation and testing example is the public **[UCI Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients)** dataset: 30,000 historical credit-card customers from Taiwan (2005). One row is one customer.
 
-**Sample dataset:** [`default_of_credit_card_clients.xls`](data/default_of_credit_card_clients.xls)
-**Presentation question:** *Can we predict whether a customer will default on their next credit-card payment based on past payment and account information?*  
-**Target column:** `default payment next month` (`1` = default; `0` = no default).
+1. Download [`sample_data/default_credit_clients_clean.csv`](sample_data/default_credit_clients_clean.csv) (one header row, 25 columns, no missing values). The original [`default of credit card clients.xls`](<sample_data/default of credit card clients.xls>) works as well.
+2. Open the [live app](https://ku-machinelearning-app.streamlit.app/) and click **Start with my data**.
+3. Follow the steps below. Each page has a dark **"Your task"** bar at the top and one button at the bottom that leads to the next step. The sidebar shows your progress. The **"Need help?"** panel on the right is optional: you can ask the AI assistant questions in plain English at any step.
 
-**Do not use `ID` as a predictor**, and do not include the target column among the predictors. For the classroom exercise, use historical account variables such as `LIMIT_BAL`, `PAY_0` through `PAY_6`, `BILL_AMT1`–`BILL_AMT6`, and `PAY_AMT1`–`PAY_AMT6`. Exclude demographic attributes from the default lending-related model and discuss their fairness implications separately.
-
-### Step-by-step test of the deployed eight-step app
-
-| App step | What to do | ML concept to explain |
+| Step | What to do | ML concept |
 |---|---|---|
-| **1 — Upload data** | Upload the prepared `default_credit_clients_clean.csv`; click **Use this dataset**. | Verify approximately **30,000 observations** and **25 columns**. Each row is a historical customer record. |
-| **2 — Explore data** | Inspect missing values; graph repayment status (`PAY_0`) or credit limit (`LIMIT_BAL`), and inspect the target-class counts. | Exploratory data analysis, feature distributions, class imbalance and data quality. |
-| **3 — Define the problem** | Ask “Which customers are likely to default next month?”; select **Classification** and target **`default payment next month`**. | Supervised binary classification: known historical labels `1` and `0`. |
-| **4 — Prepare variables** | Choose past repayment-status, credit-limit, bill and repayment columns. Remove `ID`, `SEX`, `AGE`, the target, and any feature not available at prediction time. | Feature selection, leakage prevention, median imputation, one-hot encoding and scaling within the pipeline. |
-| **5 — Choose a model** | Select **Logistic Regression** first. | An interpretable benchmark for binary classification. |
-| **6 — Train & tune** | Set the positive class to **`1`**, keep a **25% holdout** and **5-fold stratified CV**, then train. Optional: enable grid-search tuning. | Roughly **22,500 training / 7,500 test** rows, stratification, validation and hyperparameter tuning. |
-| **7 — Results & comparison** | Inspect accuracy, precision, recall, F1, ROC-AUC, confusion matrix, ROC and precision–recall curves. Change the probability cutoff. | False positives, missed defaults, class imbalance and threshold trade-offs. |
-| **8 — AI advisor** | Ask, “Why is recall important for credit-card default?” or “Why might accuracy be misleading?” | Context-sensitive explanations; model predictions and scores are calculated by scikit-learn, not invented by AI. |
+| **1 Upload** | Upload the CSV and click **Use this dataset**. | Reading the file, detecting the header row and column types. Expect 30,000 rows and 25 columns. |
+| **2 Inspect** | Keep FinSight's recommendations (it excludes the `ID` reference code). Optional: click **Explain my columns** for an AI description of every column, shown with a caution note. | Data quality: missing values, repeated rows, codes and identifiers. |
+| **3 Explore** | Look at `PAY_0`, `LIMIT_BAL`, **Compare by outcome**, **Correlations** and **Statistics**. | Distributions, class imbalance (22% defaults), correlation and multicollinearity. |
+| **4 Define problem** | Type *"Which customers will default next month?"* and press Enter. Check the plan: **Predict a category**, target **`default payment next month`**, outcome to catch **`1`**. Confirm. | Supervised binary classification with historical labels. |
+| **5 Prepare** | Keep the preselected inputs (FinSight leaves out `SEX`, `AGE` and `MARRIAGE` as sensitive attributes). Keep the **Random 80/20 split** and click **Create training split**, then confirm. | Split **before** any preprocessing; leakage and fairness checks. 24,000 training and 6,000 test rows, stratified. |
+| **6 Train & tune** | Keep all models and **5 folds**, click **Train selected models** (about 1 minute). | Grid search with stratified 5-fold cross-validation on training data only. |
+| **7 Compare & choose** | Read the recommendation (**Random forest**), switch **Compare the models by** to recall or F1, open **How it was tuned** (elbow curve for K-nearest neighbors) and **How it decides**. Confirm the model. | Several metrics per model, the one-standard-error rule, permutation importance, coefficients and tree rules. |
+| **8 Decide cutoff** | Keep the costs (a missed default costs 5, a false alarm 1) and click **Find the cheapest cutoff**, then use it. | Cost-based threshold from out-of-fold training predictions, chosen **before** the test. |
+| **9 Final test** | Click **Run final test once**. | The held-out test set is used exactly once: all metrics, confusion matrix, ROC and precision–recall curves. |
+| **10 Predict new cases** | Click **Load an example from your data**, change `PAY_0` to `2` and click **Predict**. Or upload a list of customers. | The chosen model is refit on all labeled rows before it scores new cases. |
+| **11 Report** | Read the summary and click **Download report**. | Results, decision rule, limits and next steps in plain language. |
 
-**Optional model comparison:** Return to Step 5, choose **Random Forest Classifier**, and run it using the same target, predictors and holdout fraction. Then use Step 7 to compare the trained models. In this uploaded eight-step version, models are **trained one at a time** and compared after compatible runs—not necessarily trained together with one button.
-
-**Expected result:** The app should produce calculated evaluation metrics, a confusion matrix and plots. **Do not assume a specific accuracy or ROC-AUC**: results depend on the split, selected variables, model and tuning settings. The minority default class makes recall especially important; a model can achieve relatively high accuracy while missing many actual defaults.
+**Expected result** (our run; numbers may differ slightly): FinSight recommends a random forest (cross-validated ROC-AUC 0.776). On the 6,000 unseen test customers the ROC-AUC is about 0.77. With a cutoff of about 17%, the model finds **941 of 1,327 defaults (71%)** with 1,480 false alarms, which is about **30% cheaper** than the usual 0.5 cutoff. Accuracy is about 69%, lower than the 78% of always predicting "no default", which shows why accuracy alone is misleading for a rare outcome. The strongest signal is `PAY_0`, a recent late payment.
 
 ### What the dataset columns mean
 
 | Column(s) | Meaning |
 |---|---|
-| `LIMIT_BAL` | Amount of credit available |
-| `PAY_0`, `PAY_2`–`PAY_6` | Previous monthly repayment status |
-| `BILL_AMT1`–`BILL_AMT6` | Monthly bill statement amounts |
-| `PAY_AMT1`–`PAY_AMT6` | Previous payment amounts |
+| `LIMIT_BAL` | Credit limit |
+| `SEX`, `EDUCATION`, `MARRIAGE`, `AGE` | Demographic attributes (sex, marriage and age are left out of the model by default) |
+| `PAY_0`, `PAY_2`–`PAY_6` | Repayment status in the last six months, newest first (`PAY_1` does not exist). 0 or below means on time; 1, 2, … means that many months late |
+| `BILL_AMT1`–`BILL_AMT6` | Monthly bill amounts |
+| `PAY_AMT1`–`PAY_AMT6` | Monthly amounts paid |
 | `default payment next month` | **Outcome to predict:** 1 = default, 0 = no default |
-| `ID` | Record identifier; **do not use as an ML feature** |
+| `ID` | Record identifier; not used as an input |
 
-The data are historical Taiwanese credit-card records. They are for a **classroom demonstration**, not a current lending model or an automatic credit approval system. The original dataset is attributed to I-Cheng Yeh via the UCI Machine Learning Repository; see the dataset credits below.
+### Other ways to test
 
-### Other supported demonstrations
-
-The included [`data/macroeconomic_example_REAL.csv`](data/macroeconomic_example_REAL.csv), if copied from the original repository, is useful for upload, data inspection and exploratory charts. It is **not our main presentation dataset**.
-
-**Time-series limitation:** The uploaded eight-step version uses random splitting and shuffled cross-validation for regression. Its macroeconomic evaluation should not be described as a valid future GDP forecast. A genuine forecasting setup needs chronological splitting, time-aware validation and predictors available at forecast time.
+- The app does not depend on these column names. Any CSV, TSV or Excel file works, including regression (a numeric target) and clustering (no target).
+- **Try with sample data** on the home page loads 48 synthetic rows. They show the upload and data checks; they are too small for meaningful modeling.
+- For records over time (for example quarterly economic data), choose **Earlier dates for training, later dates for test** in step 5. Cross-validation then always learns from the past and checks on later records.
 
 ## 3. Machine-learning workflow and methodology
 
 ### A. Define the task and target
 
-The problem type is selected from the business question:
+The user describes the goal in plain words. The AI assistant proposes the task, the target column and, for yes/no targets, the outcome to catch; Python validates the proposal, and the user can change and must confirm it. Without the AI, the same choices are made in the form.
 
-- **Classification:** predict one of a limited number of categories; requires historical labels.
-- **Regression:** predict a numerical value; requires a numerical target.
-- **Clustering:** discover similarities without a predefined target.
+- **Classification:** 2 to 10 categories; binary targets use ROC-AUC, multi-class targets balanced accuracy.
+- **Regression:** a numeric target; RMSE.
+- **Clustering:** no target; K-Means.
 
-FinSight uses **rule-based, keyword/column-name heuristics** to suggest the problem type and potential target. The user must verify these choices. Optional AI discussion can help explain the decisions; it does not automatically establish the correct model.
+### B. Split first, then prepare
 
-### B. Choose predictors and prepare data
+1. The test sample is reserved **before** anything is learned from the data: a stratified **random 80/20 split** (random state 42), or, for data ordered over time, **earlier dates for training and the latest 20% for testing**.
+2. FinSight preselects the inputs and flags identifiers, possible leakage (columns that would not be known at decision time, or that are almost identical to the target) and sensitive attributes.
+3. A scikit-learn **`Pipeline`** with a **`ColumnTransformer`** does the preprocessing: median imputation and standard scaling for numbers; most-frequent imputation and one-hot encoding for categories (rare categories grouped, unseen categories ignored). The pipeline is **fitted inside each cross-validation fold**, so no information leaks from the validation or test rows.
 
-The user reviews features and excludes identifiers and the target itself. The app flags some potential leakage and sensitive-feature issues, but these warnings are not a substitute for domain expertise.
+### C. Models, tuning and cross-validation
 
-For supervised models, a scikit-learn **`Pipeline`** with a **`ColumnTransformer`** performs preprocessing:
-
-- Numerical missing values: median imputation.
-- Categorical missing values: most-frequent imputation.
-- Categorical encoding: one-hot encoding, with unknown categories handled at prediction time.
-- Numerical standardization: enabled for linear and distance-based supervised methods that use it.
-
-These steps are **fitted inside each training/CV fold** rather than on all data beforehand, reducing preprocessing leakage. For K-Means, the selected numerical inputs are imputed and standardized before clustering.
-
-### C. Train/test split and cross-validation
-
-For **supervised** tasks, FinSight uses `train_test_split` with a fixed seed (`750`). Classification uses **stratification**, which helps preserve class proportions; regression uses a random split. The default holdout fraction is **25%** (user adjustable from 15–40%).
-
-Within the training portion, the app uses **3, 4 or 5 folds** (5 by default):
-
-- **StratifiedKFold** for classification.
-- **Shuffled KFold** for regression.
-
-The training folds support cross-validation and optional hyperparameter tuning. The held-out test records are not used to fit the model or select tuned parameters. **This implementation is not time-series- or group-aware.**
-
-### D. Models implemented
-
-| Task | Implemented algorithms | Key concept |
+| Task | Models (each with a simple baseline for comparison) | Tuned settings |
 |---|---|---|
-| Classification | Logistic Regression | Linear decision function expressed as class probabilities |
-| Classification | CART Classification Tree | Decision rules; tree depth controls flexibility |
-| Classification | Random Forest Classifier | Ensemble of multiple randomized trees |
-| Classification | Gradient Boosting Classifier | Trees added sequentially to improve the fit |
-| Classification | K-Nearest Neighbors | Classification based on distances to nearby examples |
-| Regression | Linear Regression | Ordinary least squares baseline |
-| Regression | Ridge Regression | L2 regularization; shrinks coefficients |
-| Regression | Lasso Regression | L1 regularization; can set coefficients to zero |
-| Regression | CART Regression Tree | Rule-based numerical prediction |
-| Regression | Random Forest Regressor | Ensemble-based numerical prediction |
-| Clustering | K-Means | Finds K groups based on similarity |
+| Classification | Logistic regression, pruned CART, K-nearest neighbors, random forest, gradient boosting | C; cost-complexity pruning; k; tree depth and leaf size; number of trees, learning rate and depth |
+| Regression | Linear, Ridge and Lasso regression, pruned CART, K-nearest neighbors, random forest | alpha; pruning; k; tree depth and leaf size |
+| Clustering | K-Means with 2 to 8 groups | number of groups |
 
-A **simple baseline** is also calculated for context in supervised problems (majority-class accuracy for classification; training-mean RMSE for regression).
+- **GridSearchCV** with **3, 5 (default) or 10 folds**, on training data only: `StratifiedKFold` for classification, shuffled `KFold` for regression, and `TimeSeriesSplit` when the split is by date. Above 10,000 training rows, tuning uses a reproducible 10,000-row sample; the final fit uses all training rows.
+- Every model is scored on several metrics in the same folds: ROC-AUC, accuracy, precision, recall, F1 and log loss (classification) or RMSE, MAE, MSE and R² (regression), each with its standard error.
+- **Model choice:** the **one-standard-error rule** recommends the simplest model whose cross-validated score is within one standard error of the best. The user can compare by another metric and choose another model.
+- **Interpretation:** permutation importance (training rows only), coefficients and odds ratios for linear models, the first levels of a decision tree as rules, and an **elbow curve** of the score against the tuned setting. A warning appears when a result is almost too good to be true, which usually means leakage.
 
-### E. Hyperparameter tuning and evaluation
+### D. Decision cutoff, final test and prediction
 
-In Step 6 the user may enable a small **GridSearchCV** search over model-dependent settings, using **training-only cross-validation**. Examples include regularization strength (`alpha` or `C`), number of neighbors (`k`), tree depth and boosting learning rate.
+- **Cutoff (binary only):** the user states what a missed case and a false alarm cost. FinSight picks the cheapest cutoff from **out-of-fold predictions on the training data**, before the test.
+- **Final test:** the chosen model is refit on all training rows and evaluated **once** on the held-out test set. The test is then locked, so it cannot be used to change the model. Classification: ROC-AUC, accuracy, precision, recall (sensitivity), specificity, F1, balanced accuracy, average precision, log loss, Brier score, confusion matrices at the chosen cutoff and at 0.5, ROC and precision–recall curves. Regression: MAE, RMSE, MSE, MAPE, R² and the RMSE of always guessing the training average, plus actual-versus-predicted and error plots. Multi-class: precision, recall and F1 per category.
+- **Prediction:** the model is **refit on all labeled rows** and scores one case (form) or a whole uploaded list (with a template and download). Regression predictions come with a typical error range.
+- **Report:** a plain-language summary, the decision rule, the main factors, limits and next steps, downloadable as an HTML file.
 
-**Classification:** Accuracy, precision, recall, F1, ROC-AUC (when available), confusion matrix, ROC curve and precision–recall curve. The tuning objective implemented in this code is **weighted F1**, while ROC-AUC is displayed as an evaluation metric. Users can modify the binary probability cutoff on the results page and inspect false positives, false negatives and illustrative error costs.
+## 4. AI assistant: what it does and does not do
 
-**Regression:** RMSE, MAE, R², cross-validation RMSE and a simple baseline RMSE. RMSE penalizes large errors more strongly than MAE. R² can be negative on a test set if a model is worse than the evaluation-set mean benchmark.
+- It **plans and explains**: it suggests the problem definition, which inputs to use, what stands out in the data and what the results mean, and answers questions in plain English.
+- **Python calculates**: the assistant can only call validated tools (column summaries, quality checks, correlations, a restricted read-only SQL query). It sees **summaries only, never individual records or identifiers**, and every number in its answer is checked against the data.
+- **The user decides**: proposals appear as cards that the user accepts or changes; nothing is applied automatically.
+- The app works fully without the AI; every step has manual controls. Calls are limited per question and per session.
 
-**Clustering:** Silhouette score, within-cluster sum of squares, cluster counts and profiles. The app can compare **K = 2 through up to 8** (depending on dataset size) and display a 2D PCA view.
+## 5. Run it locally
 
-**Model comparison:** Step 7 can display previously trained, compatible models from the same session. This is an educational comparison; repeatedly choosing a winner based on the same holdout test outcomes can bias model selection. For rigorous model selection, use CV within training and reserve the test set for final reporting.
-
-### F. Interpretation, limitations and business meaning
-
-The app displays model-specific **coefficients or native tree feature importances**, where available. These indicate model dependence or association; they **do not establish causation**. Cluster descriptions are descriptive patterns, not verified customer categories or credit decisions.
-
-Predictions, model scores, and charts reflect the data and settings actually used. They do not establish that a model will generalize to a different population or future period.
-
-## 4. AI advisor: what it does and does not do
-
-FinSight's optional AI assistant helps users understand their datasets, recommend analytical approaches, interpret model results, and explore data through supported visualizations. The AI can request validated calculations and charts, while Python performs the actual data processing. The assistant does not execute arbitrary generated Python code or independently change confirmed model settings.
-
-For finance use, upload only public, synthetic or appropriately anonymized data. FinSight is a **classroom demonstration**, not a production credit scoring or automated lending system.
-
-
-## 5. Source Code Organization
-
-```text
-app.py                  Streamlit application and 11-step navigation
-app_pages/              Individual workflow pages (Upload through Report)
-
-src/dataio.py           Dataset upload, parsing, and validation
-src/eda.py              Exploratory data analysis
-src/problem.py          ML problem definition and validation
-src/preprocessing.py    Train-test splitting and preprocessing
-src/models.py           Machine learning algorithms and configurations
-src/training.py         Cross-validation, tuning, and model comparison
-src/decision.py         Classification cutoff and cost analysis
-src/evaluation.py       Final held-out test evaluation
-src/scoring.py          Predictions for new observations
-src/report.py           Report generation and HTML export
-src/agent.py            Context-aware AI assistant
-src/tools.py            Validated AI data-analysis tools
-src/state.py            Workflow and session-state management
-
-sample_data/            Built-in synthetic demonstration dataset
-tests/                  Automated testing
-docs/                   Technical documentation
-requirements.txt        Python dependencies
+```bash
+git clone https://github.com/jluettmer04/ML_APP.git
+cd ML_APP
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py
 ```
 
+For the AI assistant, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and add your own `OPENAI_API_KEY` (never commit this file). Tests: `pip install -r requirements-dev.txt`, then `pytest`.
 
-## 6. Limitations and responsible use
+## 6. Source code organization
 
-- This educational app is not certified for lending, financial compliance, fairness, privacy, calibration or production security.
-- Random splitting is not suitable for future forecasting or grouped/repeated observations without adapted validation.
-- Predictor suggestions rely on simple rules; users must check data timing, identifiers, post-outcome information and sensitive attributes.
-- The app supports uploads up to **30 MB**, **100,000 rows**, and **200 columns**; large datasets may run slowly.
-- Scores from historical data may not generalize under data drift, changes in policy or a new population.
-- AI availability depends on a separately configured service. The app does not send raw rows to OpenAI through the implemented advisor, but uploaded data remains in Streamlit server memory during the session.
+```text
+app.py                  Streamlit application, theme and 11-step navigation
+app_pages/              One page per step (Home, Upload … Report)
+
+src/dataio.py           File reading, header detection, column types and validation
+src/eda.py              Data quality checks and exploratory charts
+src/problem.py          Problem definition and validation
+src/preprocessing.py    Train/test split, input checks and preprocessing pipeline
+src/models.py           Models and tuning grids
+src/training.py         Cross-validation, tuning, metrics and model recommendation
+src/explain.py          Coefficients, tree rules and tuning summaries
+src/decision.py         Cost-based cutoff
+src/evaluation.py       Single held-out final test and all test metrics
+src/scoring.py          Refit on all data and predictions for new cases
+src/report.py           Report and HTML export
+src/agent.py            AI assistant (plans, checks numbers)
+src/agent_ui.py         Help panel and proposal cards
+src/columns_guide.py    AI column explanations
+src/tools.py            Validated tools and read-only SQL for the assistant
+src/state.py            Workflow and session state
+
+sample_data/            Credit-card sample dataset and a small synthetic example
+tests/                  Automated tests (pytest)
+docs/                   Specification and design notes
+```
+
+## 7. Limitations and responsible use
+
+- FinSight is a **classroom demonstration**, not a production credit-scoring or automated lending system. A person should make the final decision.
+- Model results show **associations, not causes**. Leaving out sensitive columns does not remove every indirect effect, so fairness must be checked separately.
+- Results from historical data may not hold when customers, markets or policies change. A random split describes the past; forecasting needs the date-based split.
+- Uploads are limited to 200 MB, 100,000 rows and 500 columns. Data stays in the app's server memory for the session. Upload only public, synthetic or anonymized data.
 
 ## Dataset credits
 
-- **Credit-card default presentation dataset:** Yeh, I. C. (2009). *Default of Credit Card Clients* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C55S3H. Licensed under CC BY 4.0; credit the source when redistributing. The included `.xls` is the original public dataset.
-- **Macroeconomic example:** `statsmodels.datasets.macrodata`, based on U.S. quarterly macroeconomic data distributed with Stata Press; included in the uploaded project.
+- **Credit-card default dataset:** Yeh, I. C. (2009). *Default of Credit Card Clients* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C55S3H. Licensed under CC BY 4.0. `default_credit_clients_clean.csv` is the same data saved as CSV with a single header row.
+- **Synthetic example:** `sample_data/synthetic_finance.csv`, generated by `src/sample.py`; it contains no real people.
